@@ -10,7 +10,7 @@ Semua endpoint memerlukan sesi Django dan akun dengan profil lengkap. Favorit da
 | `PATCH /api/v1/favorites/<id>/` | `{"note": "Catatan saya"}` | `200` dengan detail terbaru. Maksimal 1.000 karakter; kirim `""` untuk mengosongkan. |
 | `DELETE /api/v1/favorites/<id>/` | — | `204` tanpa isi. Pemilik juga bisa menghapus favorit lama saat listing disembunyikan. |
 
-`<id>` adalah ID **favorit**, bukan ID listing. Setiap favorit memuat `id`, `note`, `created_at`, `updated_at`, dan `listing` dengan `id`, `title`, `price` (rupiah), `category`, `image_url`, dan `status`. Favorit dengan listing `Sold` tetap bisa dibaca dan diedit catatannya; listing `Hidden` tidak muncul di daftar maupun detail. Data yang tidak bisa diakses mengembalikan `404`; input tidak valid `400`; akses tanpa sesi atau profil lengkap `403`.
+`<id>` adalah ID **favorit**, bukan ID listing. Setiap favorit memuat `id`, `note`, `created_at`, `updated_at`, dan `listing` dengan `id`, `title`, `price` (rupiah), `category`, `size`, `condition`, `city`, `image_url`, dan `status`. Favorit dengan listing `Sold` tetap bisa dibaca dan diedit catatannya; listing `Hidden` tidak muncul di daftar maupun detail. Data yang tidak bisa diakses mengembalikan `404`; input tidak valid `400`; akses tanpa sesi atau profil lengkap `403`.
 
 ## Login dari klien mobile
 
