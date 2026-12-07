@@ -1,3 +1,6 @@
+from datetime import timedelta
+from unittest import mock
+
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.test import TestCase
@@ -122,7 +125,10 @@ class ListingSoldAtTests(TestCase):
         listing.status = Listing.Status.AVAILABLE
         listing.save()
         listing.status = Listing.Status.SOLD
-        listing.save()
+        # Jam dimajukan supaya hasilnya tidak bergantung pada resolusi jam sistem
+        # (di Windows dua panggilan now() yang berdekatan bisa bernilai sama).
+        with mock.patch("listings.models.timezone.now", return_value=first + timedelta(seconds=1)):
+            listing.save()
         self.assertGreater(Listing.objects.get(pk=listing.pk).sold_at, first)
 
     def test_hidden_or_available_listing_has_no_sold_at(self):
