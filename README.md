@@ -12,7 +12,9 @@ Ceritanya sederhana: banyak orang punya pakaian yang sudah tidak dipakai tetapi 
 
 Pakelagi mempertemukan keduanya lewat katalog listing yang bisa dicari dan difilter, dilengkapi informasi kondisi barang, tag keberlanjutan, dan *sustainable guide*.
 
-Penting untuk dicatat: Pakelagi adalah **platform listing, bukan toko online penuh**. Pengguna menemukan barang dan menghubungi penjual melalui kontak yang dipilih penjual, sedangkan transaksi, pembayaran, pengiriman, dan serah terima berlangsung di luar aplikasi.
+Penting untuk dicatat: situs web Pakelagi adalah **platform listing, bukan toko online penuh**. Pengguna menemukan barang dan menghubungi penjual melalui kontak yang dipilih penjual, sedangkan transaksi, pembayaran, pengiriman, dan serah terima berlangsung di luar aplikasi.
+
+Aplikasi mobile menambahkan fitur khusus mobile lewat API: moderasi listing oleh moderator, upload foto listing, keranjang, checkout dengan **pembayaran simulasi** (tanpa data kartu atau payment gateway sungguhan), dan chat pembeli–penjual. Rinciannya ada di [`docs/feat/listings/mobile-extras-api.md`](docs/feat/listings/mobile-extras-api.md).
 
 ### Manfaat bagi masyarakat
 
@@ -24,7 +26,9 @@ Penting untuk dicatat: Pakelagi adalah **platform listing, bukan toko online pen
 
 ### Yang **tidak** termasuk MVP
 
-Pembayaran/checkout/keranjang, pemesanan dan status transaksi, integrasi kurir, chat internal, kalkulator emisi karbon, alamat pickup presisi, dan upload berkas gambar. Listing memakai URL gambar eksternal dengan placeholder lokal jika gambar gagal dimuat.
+Untuk **situs web**: pembayaran/checkout/keranjang, pemesanan dan status transaksi, chat internal, dan upload berkas gambar (web memakai URL gambar eksternal dengan placeholder lokal jika gambar gagal dimuat). Untuk **web maupun mobile**: integrasi kurir, payment gateway sungguhan, kalkulator emisi karbon, dan alamat pickup presisi.
+
+Keranjang, checkout dengan pembayaran simulasi, chat, dan upload foto tersedia khusus di aplikasi mobile (lihat paragraf di atas).
 
 ---
 
@@ -252,6 +256,11 @@ Path di tabel relatif terhadap `/api/v1/`. Lihat dokumentasi tiap modul untuk pa
 | Profil | `POST profiles/`; `GET` dan `PATCH profiles/me/`; `GET profiles/<user_id>/` | [Akun dan profil](docs/feat/profile/accounts-profiles-api-specification.md) |
 | Kategori | `GET categories/` | [Kategori](docs/feat/category/api.md) |
 | Listing | `GET` dan `POST listings/`; `GET`, `PATCH`, dan `DELETE listings/<id>/`; `POST listings/<id>/status/`; `GET listings/mine/` dan `GET listings/locations/` | [Listing](docs/feat/listings/api.md) |
+| Moderasi listing | `GET listings/moderation/`; `POST listings/<id>/moderate/` (hanya moderator/superuser) | [Fitur mobile](docs/feat/listings/mobile-extras-api.md) |
+| Foto listing | `POST listings/photos/` (multipart); `GET listings/photos/<uuid>/` | [Fitur mobile](docs/feat/listings/mobile-extras-api.md) |
+| Keranjang | `GET` dan `POST cart/`; `DELETE cart/<id>/` | [Fitur mobile](docs/feat/listings/mobile-extras-api.md) |
+| Pesanan | `POST orders/checkout/`; `GET orders/` dan `GET orders/<id>/`; `POST orders/<id>/pay/`, `cancel/`, `complete/`; `GET orders/sales/` | [Fitur mobile](docs/feat/listings/mobile-extras-api.md) |
+| Chat | `GET` dan `POST chats/`; `GET chats/unread/`; `GET` dan `POST chats/<id>/messages/`; `POST chats/<id>/read/` | [Fitur mobile](docs/feat/listings/mobile-extras-api.md) |
 | Favorit | `GET` dan `POST favorites/`; `GET`, `PATCH`, dan `DELETE favorites/<id>/` | [Favorit](docs/feat/favorites/api.md) |
 | Panduan | `GET` dan `POST guides/`; `GET guides/my-submissions/`; `GET`, `PUT`, `PATCH`, dan `DELETE guides/<id>/` | [Panduan](docs/feat/sustainable-guides/api.md) |
 | Laporan | `GET` dan `POST reports/`; `GET`, `PUT`, `PATCH`, dan `DELETE reports/<uuid>/` | [Laporan](docs/feat/reports/api.md) |

@@ -1,6 +1,6 @@
 # Rancangan API — Fitur tambahan khusus mobile (12a–12e)
 
-Status: **rancangan**, belum diimplementasikan. Dokumen ini adalah langkah pertama bagian 12: daftar endpoint (metode, path, akses, input, respons, error) sebelum sisi Flutter dikerjakan.
+Status: **sudah diimplementasikan di backend** (app `listings`, `orders`, dan `chats`, lengkap dengan test). Dokumen ini awalnya ditulis sebagai rancangan sebelum sisi Flutter dikerjakan, dan tetap menjadi acuan kontrak API untuk aplikasi mobile.
 
 Penanggung jawab modul: Nugraha Kautsarrizqi Caksana (Clothing Listings).
 
