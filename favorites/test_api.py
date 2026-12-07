@@ -30,7 +30,8 @@ class FavoriteAPITests(TestCase):
         self.assertEqual(item["note"], "Catatan saya")
         self.assertEqual(item["listing"], {
             "id": self.listing.pk, "title": self.listing.title, "price": self.listing.price,
-            "category": self.listing.category, "image_url": self.listing.image_url, "status": Listing.Status.AVAILABLE,
+            "category": self.listing.category, "size": self.listing.size, "condition": self.listing.condition,
+            "city": self.listing.city, "image_url": self.listing.image_url, "status": Listing.Status.AVAILABLE,
         })
         self.assertNotIn("user", item)
 
