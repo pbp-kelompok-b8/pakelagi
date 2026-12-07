@@ -22,7 +22,7 @@ def owner_data(profile, user):
             "created_at": profile.created_at.isoformat().replace("+00:00", "Z"),
             "updated_at": profile.updated_at.isoformat().replace("+00:00", "Z"),
         },
-        "account": {"username": user.username, "email": user.email},
+        "account": {"username": user.username, "email": user.email, "is_moderator": user.is_superuser},
     }
 
 

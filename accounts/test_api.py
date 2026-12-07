@@ -41,7 +41,8 @@ class AccountsAPITests(TestCase):
     def test_guest_registers_and_starts_incomplete_account_session(self):
         response = self.register()
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(set(response.json()), {"account", "profile_complete", "next"})
+        self.assertEqual(set(response.json()), {"account", "profile_complete", "next", "is_moderator"})
+        self.assertIs(response.json()["is_moderator"], False)
         self.assertEqual(set(response.json()["account"]), {"id", "username", "email"})
         self.assertEqual(response.json()["account"]["username"], "nina.arum")
         self.assertEqual(response.json()["account"]["email"], "nina@example.com")
@@ -233,3 +234,14 @@ class AccountsAPITests(TestCase):
         with patch("django.utils.timezone.now", return_value=timezone.now() + timedelta(minutes=16)):
             self.assertEqual(self.post("delete", {"username": "nina.arum",
                                                    "password": self.password}, other).status_code, 204)
+
+    def test_login_reports_moderator_flag(self):
+        self.register()
+        self.post("logout")
+        response = self.post("login", {"username": "nina.arum", "password": self.password})
+        self.assertIs(response.json()["is_moderator"], False)
+        self.post("logout")
+        User.objects.filter(username="nina.arum").update(is_superuser=True, is_staff=True)
+        response = self.post("login", {"username": "nina.arum", "password": self.password})
+        self.assertEqual(response.status_code, 200)
+        self.assertIs(response.json()["is_moderator"], True)

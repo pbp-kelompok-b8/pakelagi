@@ -28,6 +28,8 @@ def account_session(user):
         "account": {"id": user.pk, "username": user.username, "email": user.email},
         "profile_complete": complete,
         "next": "/api/v1/profiles/me/" if complete else "/api/v1/profiles/",
+        # Klien mobile memakai ini untuk menampilkan menu moderasi (sama dengan web: superuser).
+        "is_moderator": user.is_superuser,
     }
 
 
