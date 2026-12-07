@@ -3,6 +3,8 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from rest_framework import mixins, status, viewsets
 from rest_framework.authentication import SessionAuthentication
+
+from accounts.authentication import TokenOrSessionAuthentication
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import BasePermission
@@ -33,7 +35,7 @@ class FavoriteViewSet(
     mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin,
     mixins.DestroyModelMixin, viewsets.GenericViewSet,
 ):
-    authentication_classes = [SessionAuthentication]
+    authentication_classes = [TokenOrSessionAuthentication, SessionAuthentication]
     permission_classes = [HasCompleteProfile]
     renderer_classes = [JSONRenderer]
     serializer_class = FavoriteSerializer

@@ -30,12 +30,32 @@ SECRET_KEY = os.environ["SECRET_KEY"]
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DEBUG", "False").strip().lower() == "true"
 
-ALLOWED_HOSTS = ["localhost", "127.0.0.1", "david-liman-pakelagi.pws.cs.ui.ac.id"]
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "10.0.2.2",  # Android emulator host alias for the local Django server.
+    "david-liman-pakelagi.pws.cs.ui.ac.id",
+]
 
 # Trust the public HTTPS origin used by the deployment.
 CSRF_TRUSTED_ORIGINS = ["https://david-liman-pakelagi.pws.cs.ui.ac.id"]
 
 PRODUCTION = os.getenv('PRODUCTION', 'False').lower() == 'true'
+
+# Flutter Web uses cookies for Django session auth. Permit only local browser
+# origins during development, and send credentials so CSRF/session cookies work.
+if not PRODUCTION:
+    CORS_ALLOW_CREDENTIALS = True
+    CORS_ALLOWED_ORIGIN_REGEXES = [
+        r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
+    ]
+    CSRF_TRUSTED_ORIGINS += ["http://localhost:3000", "http://127.0.0.1:3000"]
+
+# Comma-separated exact origins for additional development/deployment clients.
+CSRF_TRUSTED_ORIGINS += [
+    origin.strip() for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
 
 # Production cookies must only be sent over HTTPS.
 SESSION_COOKIE_SECURE = PRODUCTION
@@ -51,7 +71,9 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'corsheaders',
     'rest_framework',
+    'rest_framework.authtoken',
     'accounts.apps.AccountsConfig',
     'profiles.apps.ProfilesConfig',
     'listings.apps.ListingsConfig', 
@@ -64,6 +86,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -164,6 +187,13 @@ WHITENOISE_USE_FINDERS = True
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.TokenAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+}
 
 LOGIN_URL = 'accounts:login'
 LOGIN_REDIRECT_URL = 'main:show_main'
