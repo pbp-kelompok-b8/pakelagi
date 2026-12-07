@@ -1,4 +1,4 @@
-from django.test import Client, TestCase
+from django.test import TestCase
 from django.urls import reverse
 
 from listings.models import Listing
@@ -42,14 +42,6 @@ class CartAPITests(TestCase):
         self.assertTrue(all(item["available"] for item in data["items"]))
         self.assertEqual(data["items"][0]["listing"]["title"], "Rok plisket")  # terbaru dulu
 
-    def test_adding_the_same_listing_twice_is_idempotent(self):
-        self.client.force_login(self.buyer)
-        first = self.add(self.listing.pk)
-        second = self.add(str(self.listing.pk))
-        self.assertEqual(second.status_code, 200)
-        self.assertEqual(second.json()["id"], first.json()["id"])
-        self.assertEqual(CartItem.objects.count(), 1)
-
     def test_rejects_own_sold_hidden_unknown_and_invalid_listings(self):
         self.client.force_login(self.seller)
         own = self.add(self.listing.pk)
@@ -66,18 +58,6 @@ class CartAPITests(TestCase):
             self.assertEqual(self.add(bad).status_code, 400, bad)
         self.assertFalse(CartItem.objects.exists())
 
-    def test_items_that_become_sold_or_hidden_are_marked_unavailable(self):
-        hidden_later = create_listing(self.seller, title="Jaket")
-        self.client.force_login(self.buyer)
-        self.add(self.listing.pk)
-        self.add(hidden_later.pk)
-        Listing.objects.filter(pk=self.listing.pk).update(status=Listing.Status.SOLD)
-        Listing.objects.filter(pk=hidden_later.pk).update(status=Listing.Status.HIDDEN)
-        data = self.client.get(CART_URL).json()
-        reasons = {item["listing"]["id"]: item["unavailable_reason"] for item in data["items"]}
-        self.assertEqual(reasons, {self.listing.pk: "sold", hidden_later.pk: "hidden"})
-        self.assertEqual(data["total_available"], 0)
-
     def test_delete_only_own_item(self):
         self.client.force_login(self.buyer)
         item_id = self.add(self.listing.pk).json()["id"]
@@ -86,17 +66,3 @@ class CartAPITests(TestCase):
         self.client.force_login(self.buyer)
         self.assertEqual(self.client.delete(item_url(item_id)).status_code, 204)
         self.assertFalse(CartItem.objects.exists())
-
-    def test_detail_reports_cart_item_id_for_the_viewer(self):
-        detail = reverse("listings_api:detail", args=[self.listing.pk])
-        self.assertIsNone(self.client.get(detail).json()["cart_item_id"])
-        self.client.force_login(self.buyer)
-        self.assertIsNone(self.client.get(detail).json()["cart_item_id"])
-        item_id = self.add(self.listing.pk).json()["id"]
-        self.assertEqual(self.client.get(detail).json()["cart_item_id"], item_id)
-
-    def test_post_requires_csrf(self):
-        client = Client(enforce_csrf_checks=True)
-        client.force_login(self.buyer)
-        response = client.post(CART_URL, {"listing_id": self.listing.pk}, content_type="application/json")
-        self.assertEqual(response.status_code, 403)

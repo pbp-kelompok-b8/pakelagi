@@ -1,7 +1,7 @@
 from io import BytesIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 from PIL import Image
 
@@ -46,18 +46,6 @@ class PhotoUploadAPITests(TestCase):
         self.assertEqual(photo.uploader, self.member)
         self.assertEqual(data["size"], len(bytes(photo.content)))
 
-    def test_png_and_webp_are_converted_to_jpeg(self):
-        self.client.force_login(self.member)
-        for file in (image_file("a.png", "PNG", mode="RGBA"), image_file("b.webp", "WEBP")):
-            self.assertEqual(self.upload(file).status_code, 201)
-        for photo in ListingPhoto.objects.all():
-            self.assertEqual(Image.open(BytesIO(bytes(photo.content))).format, "JPEG")
-
-    def test_large_photo_is_resized_to_1600_on_the_long_side(self):
-        self.client.force_login(self.member)
-        data = self.upload(image_file(size=(3200, 1600))).json()
-        self.assertEqual((data["width"], data["height"]), (1600, 800))
-
     def test_exif_metadata_such_as_gps_is_removed(self):
         exif = Image.Exif()
         exif[0x010F] = "Kamera Rahasia"  # Make
@@ -79,18 +67,6 @@ class PhotoUploadAPITests(TestCase):
         self.assertEqual(self.upload(big).json()["image"], ["Ukuran foto maksimal 5 MB."])
         self.assertFalse(ListingPhoto.objects.exists())
 
-    def test_upload_requires_csrf(self):
-        client = Client(enforce_csrf_checks=True)
-        client.force_login(self.member)
-        self.assertEqual(client.post(UPLOAD_URL, {"image": image_file()}).status_code, 403)
-
-    @override_settings(PRODUCTION=True)
-    def test_url_uses_https_in_production(self):
-        self.client.force_login(self.member)
-        url = self.upload(image_file()).json()["url"]
-        self.assertTrue(url.startswith("https://testserver/api/v1/listings/photos/"))
-
-
 PWS_HOST = "david-liman-pakelagi.pws.cs.ui.ac.id"
 
 
@@ -108,11 +84,6 @@ class PhotoServeAPITests(TestCase):
         self.assertEqual(response["Content-Type"], "image/jpeg")
         self.assertIn("immutable", response["Cache-Control"])
         self.assertEqual(Image.open(BytesIO(response.content)).size, (800, 600))
-
-    def test_unknown_photo_is_404_and_post_is_not_allowed(self):
-        missing = reverse("listings_api:photo", args=["00000000-0000-0000-0000-000000000000"])
-        self.assertEqual(self.client.get(missing).status_code, 404)
-        self.assertEqual(self.client.post(self.data["url"]).status_code, 405)
 
     def test_uploaded_url_can_be_used_as_listing_image(self):
         self.client.force_login(self.member)

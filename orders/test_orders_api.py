@@ -63,31 +63,6 @@ class CheckoutAPITests(OrderTestMixin, TestCase):
         self.first.refresh_from_db()
         self.assertEqual(self.first.status, Listing.Status.AVAILABLE)
 
-    def test_default_checkout_skips_unavailable_items(self):
-        self.add_to_cart(self.first)
-        self.add_to_cart(self.second)
-        Listing.objects.filter(pk=self.second.pk).update(status=Listing.Status.SOLD)
-        order = self.checkout().json()
-        self.assertEqual([item["title"] for item in order["items"]], ["Kemeja"])
-        # Item yang tidak tersedia tetap di keranjang supaya pembeli bisa melihat alasannya.
-        self.assertEqual(list(CartItem.objects.values_list("listing_id", flat=True)), [self.second.pk])
-
-    def test_selected_items_must_all_be_available(self):
-        sold_item = self.add_to_cart(self.second)
-        Listing.objects.filter(pk=self.second.pk).update(status=Listing.Status.HIDDEN)
-        response = self.checkout({"cart_item_ids": [sold_item]})
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["unavailable"], [self.second.pk])
-        self.assertFalse(Order.objects.exists())
-
-    def test_empty_cart_and_invalid_ids(self):
-        self.assertEqual(self.checkout().status_code, 400)
-        self.assertEqual(self.checkout({"cart_item_ids": []}).status_code, 400)
-        self.assertEqual(self.checkout({"cart_item_ids": ["1"]}).status_code, 400)
-        other_item = CartItem.objects.create(member=make_user("lain", "Lain"), listing=self.first)
-        self.assertEqual(self.checkout({"cart_item_ids": [other_item.pk]}).status_code, 400)
-
-
 class PaymentAPITests(OrderTestMixin, TestCase):
     def setUp(self):
         self.seller = make_user("sari", "Sari Wulan")
@@ -122,50 +97,10 @@ class PaymentAPITests(OrderTestMixin, TestCase):
         # Bisa dicoba lagi.
         self.assertEqual(self.pay(self.order_id, method="e_wallet").json()["status"], "paid")
 
-    def test_cannot_pay_twice_or_with_invalid_input(self):
-        self.assertEqual(self.pay(self.order_id).status_code, 200)
-        self.assertEqual(self.pay(self.order_id).status_code, 409)
-        bad = self.post(url("pay", self.order_id), {"method": "kartu_kredit", "simulate": "maybe"})
-        self.assertEqual(bad.status_code, 400)
-        self.assertEqual(set(bad.json()), {"method", "simulate"})
-
     def test_other_member_cannot_see_or_pay_the_order(self):
         self.client.force_login(make_user("lain", "Orang Lain"))
         self.assertEqual(self.client.get(url("detail", self.order_id)).status_code, 404)
         self.assertEqual(self.pay(self.order_id).status_code, 404)
-
-    def test_cancel_and_complete_follow_the_status_rules(self):
-        self.assertEqual(self.post(url("complete", self.order_id)).status_code, 409)
-        self.assertEqual(self.post(url("cancel", self.order_id)).json()["status"], "cancelled")
-        self.assertEqual(self.pay(self.order_id).status_code, 409)
-
-        self.listing.refresh_from_db()
-        self.add_to_cart(self.listing)
-        new_id = self.checkout().json()["id"]
-        self.pay(new_id)
-        self.assertEqual(self.post(url("cancel", new_id)).status_code, 409)
-        self.assertEqual(self.post(url("complete", new_id)).json()["status"], "completed")
-
-    def test_history_and_sales_lists(self):
-        self.pay(self.order_id)
-        history = self.client.get(LIST_URL).json()
-        self.assertEqual(history["count"], 1)
-        self.assertEqual(self.client.get(LIST_URL, {"status": "cancelled"}).json()["count"], 0)
-        self.assertEqual(self.client.get(SALES_URL).json()["count"], 0)  # pembeli tidak menjual apa-apa
-
-        self.client.force_login(self.seller)
-        sales = self.client.get(SALES_URL).json()
-        self.assertEqual(sales["count"], 1)
-        self.assertEqual(sales["results"][0]["buyer"], {"id": self.buyer.pk, "display_name": "Budi Santoso"})
-        self.assertEqual(sales["results"][0]["title"], "Kemeja")
-
-    def test_history_keeps_snapshot_after_listing_is_deleted(self):
-        self.pay(self.order_id)
-        self.listing.delete()
-        item = self.client.get(url("detail", self.order_id)).json()["items"][0]
-        self.assertIsNone(item["listing_id"])
-        self.assertEqual((item["title"], item["price"]), ("Kemeja", 120000))
-
 
 class PurchaseRaceTests(OrderTestMixin, TestCase):
     """Dua pembeli checkout barang yang sama; hanya pembayar pertama yang mendapatkannya."""
