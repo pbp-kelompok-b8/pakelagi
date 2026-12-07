@@ -2,7 +2,7 @@
 
 from django.db.models import Count, Q
 from django.forms.models import model_to_dict
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -19,7 +19,8 @@ from favorites.presentation import with_favorite_state
 from listings import nominatim
 from listings.filters import filter_listings, get_catalog_filter
 from listings.forms import ListingForm
-from listings.models import Listing
+from listings.models import Listing, ListingPhoto
+from listings.photos import PhotoError, photo_url, process_upload
 from listings.serializers import (ListingCardSerializer, ListingDetailSerializer, ListingMineSerializer,
                                   ListingModerationSerializer)
 from listings.services import MODERATION_ACTIONS, ListingConflict, is_moderator, moderate_listing
@@ -261,6 +262,38 @@ class ListingModerateAPI(ListingAPIView):
         except ListingConflict as error:
             return Response({"detail": str(error)}, status=status.HTTP_409_CONFLICT)
         return detail_response(request, listing)
+
+
+class ListingPhotoUploadAPI(ListingAPIView):
+    # POST /api/v1/listings/photos/  multipart/form-data dengan field "image" (member)
+    member_only = True
+
+    def post(self, request):
+        upload = request.FILES.get("image")
+        try:
+            content, width, height = process_upload(upload)
+        except PhotoError as error:
+            raise ValidationError({"image": [str(error)]})
+        photo = ListingPhoto.objects.create(
+            uploader=request.user, content=content, content_type="image/jpeg",
+            width=width, height=height, size=len(content),
+        )
+        return Response(
+            {"id": str(photo.pk), "url": photo_url(request, photo), "width": width, "height": height,
+             "size": photo.size},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+def listing_photo(request, pk):
+    # GET /api/v1/listings/photos/<id>/  isi gambar, publik (sama seperti image_url biasa).
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponse(status=405, headers={"Allow": "GET, HEAD"})
+    photo = get_object_or_404(ListingPhoto.objects.only("content", "content_type"), pk=pk)
+    response = HttpResponse(bytes(photo.content), content_type=photo.content_type)
+    # Isi foto tidak pernah berubah untuk id yang sama, jadi boleh di-cache selamanya.
+    response["Cache-Control"] = "public, max-age=31536000, immutable"
+    return response
 
 
 class LocationSearchAPI(ListingAPIView):
