@@ -40,3 +40,8 @@ urlpatterns = [
 urlpatterns += [
     path("api/v1/reports/", include("reports.api_urls")),
 ]
+
+# Fitur tambahan khusus mobile (docs/feat/listings/mobile-extras-api.md).
+urlpatterns += [
+    path("api/v1/cart/", include("orders.cart_urls")),
+]
