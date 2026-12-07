@@ -27,6 +27,7 @@ Penanggung jawab modul: Nugraha Kautsarrizqi Caksana (Clothing Listings).
 - Aturan lama tetap berlaku: katalog hanya `Available`, `Hidden` hanya untuk pemilik dan moderator, penjual/pembeli selalu dari akun login (tidak pernah dari input).
 - Format error sama dengan API listing: `{"detail": "..."}` atau `{"nama_field": ["pesan"]}` (`non_field_errors` untuk error umum).
 - Paginasi DRF `count`/`next`/`previous`/`results`, kecuali disebut lain.
+- Pembatasan laju per akun: upload foto 20 per jam dan kirim pesan chat 30 per menit. Kelebihannya dibalas `429` (`{"detail": "Request was throttled..."}`).
 
 ---
 
