@@ -44,4 +44,5 @@ urlpatterns += [
 # Fitur tambahan khusus mobile (docs/feat/listings/mobile-extras-api.md).
 urlpatterns += [
     path("api/v1/cart/", include("orders.cart_urls")),
+    path("api/v1/orders/", include("orders.api_urls")),
 ]
