@@ -68,3 +68,16 @@ class ListingDetailSerializer(ListingCardSerializer):
         if self.get_is_owner(listing) and listing.longitude is not None:
             return str(listing.longitude)
         return None
+
+
+class ListingModerationSerializer(ListingMineSerializer):
+    # Baris di daftar moderasi: kartu + waktu, ditambah penjual supaya moderator tahu milik siapa.
+    seller = serializers.SerializerMethodField()
+
+    class Meta(ListingMineSerializer.Meta):
+        fields = ListingMineSerializer.Meta.fields + ("seller",)
+
+    def get_seller(self, listing):
+        profile = getattr(listing.seller, "profile", None)
+        name = profile.display_name.strip() if profile else ""
+        return {"id": listing.seller_id, "display_name": name or listing.seller.username}

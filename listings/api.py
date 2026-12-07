@@ -20,7 +20,9 @@ from listings import nominatim
 from listings.filters import filter_listings, get_catalog_filter
 from listings.forms import ListingForm
 from listings.models import Listing
-from listings.serializers import ListingCardSerializer, ListingDetailSerializer, ListingMineSerializer
+from listings.serializers import (ListingCardSerializer, ListingDetailSerializer, ListingMineSerializer,
+                                  ListingModerationSerializer)
+from listings.services import MODERATION_ACTIONS, ListingConflict, is_moderator, moderate_listing
 from listings.views import MINE_TABS, get_manageable_listing
 from profiles.access import has_complete_profile
 
@@ -193,6 +195,72 @@ class ListingMineAPI(ListingAPIView):
         response.data["status"] = tab
         response.data["counts"] = counts
         return response
+
+
+class IsModerator(BasePermission):
+    message = "Hanya moderator yang bisa memoderasi listing."
+
+    def has_permission(self, request, view):
+        return is_moderator(request.user)
+
+
+class ModerationPagination(PageNumberPagination):
+    page_size = 20
+
+
+class ListingModerationListAPI(ListingAPIView):
+    # GET /api/v1/listings/moderation/?status=Available|Sold|Hidden&q=...  semua listing, termasuk Hidden
+
+    def get_permissions(self):
+        return [IsModerator()]
+
+    def get(self, request):
+        listings = Listing.objects.select_related("seller__profile")
+        counts = listings.aggregate(
+            all=Count("pk"),
+            Available=Count("pk", filter=Q(status=Listing.Status.AVAILABLE)),
+            Sold=Count("pk", filter=Q(status=Listing.Status.SOLD)),
+            Hidden=Count("pk", filter=Q(status=Listing.Status.HIDDEN)),
+        )
+
+        status_filter = request.query_params.get("status", "")
+        if status_filter not in Listing.Status.values:
+            status_filter = ""
+        if status_filter:
+            listings = listings.filter(status=status_filter)
+
+        query = " ".join(request.query_params.get("q", "").split())[:100]
+        for word in query.split()[:5]:
+            listings = listings.filter(
+                Q(title__icontains=word) | Q(brand__icontains=word)
+                | Q(seller__username__icontains=word) | Q(seller__profile__display_name__icontains=word)
+            )
+
+        paginator = ModerationPagination()
+        page = paginator.paginate_queryset(listings.order_by("-updated_at", "-id"), request, view=self)
+        serializer = ListingModerationSerializer(page, many=True, context={"request": request})
+        response = paginator.get_paginated_response(serializer.data)
+        response.data["status"] = status_filter
+        response.data["counts"] = counts
+        return response
+
+
+class ListingModerateAPI(ListingAPIView):
+    # POST /api/v1/listings/<id>/moderate/  {"action": "hide"} atau {"action": "unhide"}
+
+    def get_permissions(self):
+        return [IsModerator()]
+
+    def post(self, request, pk):
+        listing = get_object_or_404(Listing, pk=pk)
+        action = request.data.get("action") if isinstance(request.data, dict) else None
+        if action not in MODERATION_ACTIONS:
+            raise ValidationError({"action": ["Aksi harus hide atau unhide."]})
+        try:
+            moderate_listing(listing, action)
+        except ListingConflict as error:
+            return Response({"detail": str(error)}, status=status.HTTP_409_CONFLICT)
+        return detail_response(request, listing)
 
 
 class LocationSearchAPI(ListingAPIView):
