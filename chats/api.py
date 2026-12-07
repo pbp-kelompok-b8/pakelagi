@@ -8,6 +8,7 @@ from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 
 from chats.models import MAX_MESSAGE_LENGTH, Conversation, Message
 from listings.models import Listing
@@ -115,7 +116,17 @@ def _positive_int(value):
     return int(value) if isinstance(value, str) and value.isdigit() else None
 
 
+class ChatSendThrottle(UserRateThrottle):
+    # Batas kirim pesan per akun, mencegah spam ke penjual.
+    scope = "chat_send"
+    rate = "30/min"
+
+
 class MessageListAPI(MemberAPIView):
+    def get_throttles(self):
+        # Hanya kirim pesan yang dibatasi; polling GET tetap bebas.
+        return [ChatSendThrottle()] if self.request.method == "POST" else []
+
     def get(self, request, pk):
         conversation = participant_conversation(request.user, pk)
         messages = Message.objects.filter(conversation=conversation)

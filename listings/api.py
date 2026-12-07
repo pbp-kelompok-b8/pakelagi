@@ -12,6 +12,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.renderers import JSONRenderer
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -264,9 +265,16 @@ class ListingModerateAPI(ListingAPIView):
         return detail_response(request, listing)
 
 
+class PhotoUploadThrottle(UserRateThrottle):
+    # Foto disimpan di database, jadi upload dibatasi supaya satu akun tidak bisa membanjirinya.
+    scope = "listing_photo"
+    rate = "20/hour"
+
+
 class ListingPhotoUploadAPI(ListingAPIView):
     # POST /api/v1/listings/photos/  multipart/form-data dengan field "image" (member)
     member_only = True
+    throttle_classes = [PhotoUploadThrottle]
 
     def post(self, request):
         upload = request.FILES.get("image")

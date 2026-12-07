@@ -1,5 +1,6 @@
 from io import BytesIO
 
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
@@ -23,6 +24,7 @@ def image_file(name="foto.jpg", fmt="JPEG", size=(800, 600), mode="RGB", exif=No
 
 class PhotoUploadAPITests(TestCase):
     def setUp(self):
+        cache.clear()
         self.member = make_user("sari", "Sari Wulan")
 
     def upload(self, file):
@@ -72,6 +74,7 @@ PWS_HOST = "david-liman-pakelagi.pws.cs.ui.ac.id"
 
 class PhotoServeAPITests(TestCase):
     def setUp(self):
+        cache.clear()
         self.member = make_user("sari", "Sari Wulan")
         self.client.force_login(self.member)
         # Host PWS asli: host test bawaan ("testserver") tidak punya TLD, jadi ditolak URLValidator.

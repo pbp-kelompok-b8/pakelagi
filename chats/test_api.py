@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
@@ -18,6 +19,7 @@ def read_url(conversation_id):
 
 class ChatTestMixin:
     def setUp(self):
+        cache.clear()  # hitungan throttle tidak terbawa dari test lain
         self.seller = make_user("sari", "Sari Wulan")
         self.buyer = make_user("budi", "Budi Santoso")
         self.listing = create_listing(self.seller, title="Kemeja linen", price=120000)
@@ -71,6 +73,11 @@ class MessagingTests(ChatTestMixin, TestCase):
         self.assertEqual(self.client.get(messages_url(self.conversation_id)).status_code, 404)
         self.assertEqual(self.send(self.conversation_id, "halo").status_code, 404)
         self.assertEqual(self.client.post(read_url(self.conversation_id)).status_code, 404)
+
+    def test_message_flood_is_throttled(self):
+        for _ in range(30):
+            self.assertEqual(self.send(self.conversation_id, "halo").status_code, 201)
+        self.assertEqual(self.send(self.conversation_id, "halo").status_code, 429)
 
     def test_validates_body(self):
         for body in ("", "   ", None, 5, "x" * 1001):
