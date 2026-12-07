@@ -34,11 +34,12 @@ class ListingDetailSerializer(ListingCardSerializer):
     latitude = serializers.SerializerMethodField()
     longitude = serializers.SerializerMethodField()
     cart_item_id = serializers.SerializerMethodField()
+    chat_id = serializers.SerializerMethodField()
 
     class Meta(ListingCardSerializer.Meta):
         fields = ListingCardSerializer.Meta.fields + (
             "description", "is_repairable", "is_upcycled", "is_locally_available", "extends_clothing_life",
-            "sold_at", "updated_at", "seller", "is_owner", "latitude", "longitude", "cart_item_id",
+            "sold_at", "updated_at", "seller", "is_owner", "latitude", "longitude", "cart_item_id", "chat_id",
         )
 
     def get_cart_item_id(self, listing):
@@ -49,6 +50,15 @@ class ListingDetailSerializer(ListingCardSerializer):
         if not user.is_authenticated:
             return None
         return CartItem.objects.filter(member=user, listing=listing).values_list("pk", flat=True).first()
+
+    def get_chat_id(self, listing):
+        # Percakapan viewer sebagai pembeli untuk listing ini, supaya tombol "Chat penjual" membuka yang sudah ada.
+        from chats.models import Conversation
+
+        user = self.context["request"].user
+        if not user.is_authenticated:
+            return None
+        return Conversation.objects.filter(buyer=user, listing=listing).values_list("pk", flat=True).first()
 
     def get_is_owner(self, listing):
         user = self.context["request"].user

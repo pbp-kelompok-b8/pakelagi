@@ -45,4 +45,5 @@ urlpatterns += [
 urlpatterns += [
     path("api/v1/cart/", include("orders.cart_urls")),
     path("api/v1/orders/", include("orders.api_urls")),
+    path("api/v1/chats/", include("chats.api_urls")),
 ]

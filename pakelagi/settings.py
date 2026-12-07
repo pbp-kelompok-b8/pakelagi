@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     'listings.apps.ListingsConfig', 
     'favorites.apps.FavoritesConfig',
     'orders.apps.OrdersConfig',
+    'chats.apps.ChatsConfig',
     'sustainableguides',
     'moderations',
     'reports',
