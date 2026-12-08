@@ -21,7 +21,7 @@ Penanggung jawab modul: Nugraha Kautsarrizqi Caksana (Clothing Listings).
 
 ## 1. Aturan umum
 
-- Semua path relatif terhadap `/api/v1/`. Autentikasi: Django session + CSRF (sama dengan endpoint lama). Balasan selalu JSON, kecuali `GET listings/photos/<uuid>/` yang membalas gambar.
+- Semua path relatif terhadap `/api/v1/`. Autentikasi: header `Authorization: Token <key>` untuk aplikasi mobile (tanpa cookie dan CSRF), atau Django session + CSRF untuk web. Balasan selalu JSON, kecuali `GET listings/photos/<uuid>/` yang membalas gambar.
 - **Member** = login + profil lengkap. Tamu atau profil belum lengkap → `403` (`{"detail": "Lengkapi profil ..."}` untuk profil belum lengkap).
 - Sumber daya milik orang lain yang tidak boleh diakses → `404`, bukan `403`, supaya keberadaannya tidak bisa ditebak.
 - Aturan lama tetap berlaku: katalog hanya `Available`, `Hidden` hanya untuk pemilik dan moderator, penjual/pembeli selalu dari akun login (tidak pernah dari input).
