@@ -2,7 +2,7 @@
 
 from django.contrib.auth import login, logout
 from django.db import DatabaseError
-from rest_framework.authentication import SessionAuthentication
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.exceptions import APIException, ParseError, PermissionDenied
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny
@@ -37,8 +37,13 @@ class AccountSessionAuthentication(SessionAuthentication):
         super().enforce_csrf(request._request)
 
 
+def uses_token(request):
+    # Aplikasi mobile mengirim "Authorization: Token <key>" dan tidak memakai cookie sesi.
+    return request.META.get("HTTP_AUTHORIZATION", "").split(" ", 1)[0].lower() == "token"
+
+
 class AccountsAPIView(APIView):
-    authentication_classes = [AccountSessionAuthentication]
+    authentication_classes = [AccountSessionAuthentication, TokenAuthentication]
     permission_classes = [AllowAny]
     parser_classes = [JSONParser]
     renderer_classes = [JSONRenderer]
@@ -46,7 +51,10 @@ class AccountsAPIView(APIView):
 
     def initial(self, request, *args, **kwargs):
         # SessionAuthentication alone skips CSRF for anonymous requests.
-        AccountSessionAuthentication().enforce_csrf(request)
+        # Request token tidak membawa cookie, jadi CSRF tidak relevan. Request dengan cookie sesi
+        # tetap dicek CSRF oleh SessionAuthentication walaupun ikut mengirim header token.
+        if not uses_token(request):
+            AccountSessionAuthentication().enforce_csrf(request)
         super().initial(request, *args, **kwargs)
 
     def finalize_response(self, request, response, *args, **kwargs):

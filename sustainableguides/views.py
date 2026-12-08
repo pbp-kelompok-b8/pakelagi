@@ -7,7 +7,7 @@ from .rendering import render_guide_markdown
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 from .serializers import GuideSerializer
 
@@ -145,7 +145,8 @@ class HasCompleteProfileOrReadOnly(HasCompleteProfile):
 
 
 class GuideAPIView(APIView):
-    authentication_classes = [SessionAuthentication]
+    # Web memakai sesi Django; aplikasi mobile memakai header "Authorization: Token <key>".
+    authentication_classes = [SessionAuthentication, TokenAuthentication]
     permission_classes = [HasCompleteProfileOrReadOnly]
 
 

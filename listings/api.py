@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, BasePermission
@@ -40,7 +40,8 @@ class ListingPagination(PageNumberPagination):
 class ListingAPIView(APIView):
     # Dasar semua endpoint listing: login lewat session Django (sama seperti web) dan balasan selalu JSON.
     # GET terbuka untuk semua orang kecuali di view yang mengubah member_only menjadi True.
-    authentication_classes = [SessionAuthentication]
+    # Web memakai sesi Django; aplikasi mobile memakai header "Authorization: Token <key>".
+    authentication_classes = [SessionAuthentication, TokenAuthentication]
     renderer_classes = [JSONRenderer]
     member_only = False
 
