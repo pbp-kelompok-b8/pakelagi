@@ -105,3 +105,14 @@ class ModerationSummaryTests(ModerationAPITestCase):
         body = self.get("summary").json()
         self.assertEqual(body["guides"]["approved"], 1)
         self.assertEqual(body["guides"]["published"], 0)
+
+
+class ModerationTokenTests(ModerationAPITestCase):
+    def test_summary_accepts_token_and_still_requires_superuser(self):
+        from rest_framework.authtoken.models import Token
+
+        url = reverse("moderation_api:summary")
+        member = Token.objects.create(user=self.member).key
+        admin = Token.objects.create(user=self.admin).key
+        self.assertEqual(Client().get(url, HTTP_AUTHORIZATION=f"Token {member}").status_code, 403)
+        self.assertEqual(Client().get(url, HTTP_AUTHORIZATION=f"Token {admin}").status_code, 200)
