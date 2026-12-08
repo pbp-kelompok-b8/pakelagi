@@ -8,7 +8,7 @@ from listings.models import Listing
 class FavoriteListingSerializer(serializers.ModelSerializer):
     class Meta:
         model = Listing
-        fields = ("id", "title", "price", "category", "image_url", "status")
+        fields = ("id", "title", "price", "category", "size", "condition", "city", "image_url", "status")
 
 
 class FavoriteSerializer(serializers.ModelSerializer):
