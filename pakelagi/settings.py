@@ -42,10 +42,8 @@ CSRF_TRUSTED_ORIGINS = ["https://david-liman-pakelagi.pws.cs.ui.ac.id"]
 
 PRODUCTION = os.getenv('PRODUCTION', 'False').lower() == 'true'
 
-# Flutter Web uses cookies for Django session auth. Permit only local browser
-# origins during development, and send credentials so CSRF/session cookies work.
+# Flutter Web origins allowed to call the API during local development.
 if not PRODUCTION:
-    CORS_ALLOW_CREDENTIALS = True
     CORS_ALLOWED_ORIGIN_REGEXES = [
         r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
     ]
