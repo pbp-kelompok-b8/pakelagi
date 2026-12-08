@@ -1,3 +1,7 @@
+from rest_framework import serializers
+
+from reports.models import Report
+
 class ReportSerializer(serializers.ModelSerializer):
     reporter_username = serializers.CharField(source="reporter.username", read_only=True)
 
