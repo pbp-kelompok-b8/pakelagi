@@ -16,7 +16,7 @@ class ProfileForm(forms.ModelForm):
     remove_cover = forms.BooleanField(label="Hapus foto sampul", required=False)
     avatar_url = forms.CharField(label="URL foto profil", required=False, max_length=2048, widget=forms.URLInput)
     cover_url = forms.CharField(label="URL foto sampul", required=False, max_length=2048, widget=forms.URLInput)
-    email = forms.EmailField(
+    email = forms.EmailField( 
         label="Email akun (opsional)", required=False,
         help_text="Email ini bersifat privat dan belum diverifikasi, bukan kontak publik.",
     )

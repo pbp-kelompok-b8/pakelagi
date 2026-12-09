@@ -8,6 +8,8 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
+
+from accounts.authentication import TokenOrSessionAuthentication
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 from .serializers import GuideSerializer
 
@@ -145,7 +147,7 @@ class HasCompleteProfileOrReadOnly(HasCompleteProfile):
 
 
 class GuideAPIView(APIView):
-    authentication_classes = [SessionAuthentication]
+    authentication_classes = [TokenOrSessionAuthentication, SessionAuthentication]
     permission_classes = [HasCompleteProfileOrReadOnly]
 
 
