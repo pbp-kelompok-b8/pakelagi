@@ -16,6 +16,8 @@ from reports.forms import ReportForm
 from reports.models import Report, ReportModeratorNote
 from reports.permissions import HasCompleteProfile
 from reports.serializers import ReportSerializer
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from reports.serializers import ReportSerializer
 
 
 def report_queryset(user, *, read=False):
@@ -106,3 +108,42 @@ def change_report(request, report_id):
     form = validated_form(data, report)
     form.save(commit=False).save(update_fields=["reason", "description", "updated_at"])
     return Response(ReportSerializer(report).data)
+
+@api_view(["GET", "HEAD"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAdminUser])
+def moderation_report_list(request):
+    reports = Report.objects.select_related("reporter", "listing").order_by(
+        "-created_at"
+    )
+    status_param = request.query_params.get("status", "").strip()
+    if status_param:
+        reports = reports.filter(status__iexact=status_param)
+    serializer = ReportModerationSerializer(
+        reports, many=True, context={"request": request}
+    )
+    return Response(serializer.data)
+
+
+@api_view(["GET", "HEAD", "PATCH"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAdminUser])
+def moderation_report_detail(request, report_id):
+    report = get_object_or_404(
+        Report.objects.select_related("reporter", "listing"), pk=report_id
+    )
+    if request.method in ("GET", "HEAD"):
+        serializer = ReportSerializer(
+            report, context={"request": request}
+        )
+        return Response(serializer.data)
+
+    serializer = ReportSerializer(
+        report,
+        data=request.data,
+        partial=True,
+        context={"request": request},
+    )
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    return Response(serializer.data)
