@@ -34,6 +34,7 @@ urlpatterns = [
     path('guides/', include('sustainableguides.urls')),
     path('api/v1/guides/', include('sustainableguides.api_urls')),
     path('moderation/', include('moderations.urls')),
+    path("api/v1/moderation/", include("moderations.api_urls")),
     path("", include("main.urls")),
     path('reports/', include('reports.urls')),
 ]
