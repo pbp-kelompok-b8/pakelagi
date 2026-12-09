@@ -98,21 +98,21 @@ Rute ini merupakan usulan dan dapat berubah. Izin dan semantik metode HTTP wajib
 
 Checklist ini tetap merupakan target kontrak penuh; bagian yang memerlukan modul yang belum tersedia belum dapat dinyatakan selesai. Implementasi akun/profil diverifikasi melalui `accounts/test_deletion.py`.
 
-- [ ] Halaman konfirmasi hanya dapat dibuka pengguna yang login; tidak ada penghapusan akun lain melalui manipulasi URL/request.
-- [ ] Pengguna yang belum melengkapi profil tetap dapat menghapus akunnya sendiri.
-- [ ] Staff dan superuser ditolak baik melalui UI maupun request langsung, tanpa perubahan data.
-- [ ] Halaman menjelaskan sifat permanen/tidak dapat dibatalkan dan seluruh dampak data, termasuk batas file gambar eksternal serta report yang dipertahankan.
-- [ ] Username saat ini dan password saat ini wajib. Username harus cocok dengan akun sesi; password diverifikasi dengan mekanisme Django.
-- [ ] Konfirmasi yang salah memberi error umum, tidak membedakan username/password, tidak mengubah data/sesi, dan percobaan dibatasi.
-- [ ] GET tidak mengubah state; POST tanpa CSRF ditolak.
+- [x] Halaman konfirmasi hanya dapat dibuka pengguna yang login; tidak ada penghapusan akun lain melalui manipulasi URL/request.
+- [x] Pengguna yang belum melengkapi profil tetap dapat menghapus akunnya sendiri.
+- [x] Staff dan superuser ditolak baik melalui UI maupun request langsung, tanpa perubahan data.
+- [x] Halaman menjelaskan sifat permanen/tidak dapat dibatalkan dan seluruh dampak data, termasuk batas file gambar eksternal serta report yang dipertahankan.
+- [x] Username saat ini dan password saat ini wajib. Username harus cocok dengan akun sesi; password diverifikasi dengan mekanisme Django.
+- [x] Konfirmasi yang salah memberi error umum, tidak membedakan username/password, tidak mengubah data/sesi, dan percobaan dibatasi.
+- [x] GET tidak mengubah state; POST tanpa CSRF ditolak.
 - [ ] Konfirmasi benar menghapus akun Django, profil, semua listing, favorite milik akun, favorite pada listing yang dihapus, dan semua guide yang ditulis akun.
 - [ ] Report tetap tersedia untuk moderasi; identitas pelapor terstruktur dihapus; listing yang terhapus dilepas; isi bebas dipertahankan sesuai kebijakan retensi.
 - [ ] URL gambar eksternal dihapus dari data Pakelagi; sistem tidak mengklaim menghapus file pada layanan eksternal.
-- [ ] Kegagalan pada setiap langkah membatalkan semua perubahan relasional dan akun tetap dapat digunakan.
-- [ ] Setelah sukses, username tersedia untuk registrasi baru tanpa mewarisi data lama.
-- [ ] Semua sesi akun dicabut, sesi saat ini berakhir, dan pengguna diarahkan ke beranda dengan feedback sukses.
-- [ ] Kredensial tidak pernah ditampilkan kembali atau ditulis ke log.
-- [ ] Profil tidak tersedia atau koleksi data terkait kosong tidak menyebabkan operasi yang gagal secara keliru.
+- [x] Kegagalan pada setiap langkah membatalkan semua perubahan relasional dan akun tetap dapat digunakan.
+- [x] Setelah sukses, username tersedia untuk registrasi baru tanpa mewarisi data lama.
+- [x] Semua sesi akun dicabut, sesi saat ini berakhir, dan pengguna diarahkan ke beranda dengan feedback sukses.
+- [x] Kredensial tidak pernah ditampilkan kembali atau ditulis ke log.
+- [x] Profil tidak tersedia atau koleksi data terkait kosong tidak menyebabkan operasi yang gagal secara keliru.
 
 ## 10. Bukan lingkup
 

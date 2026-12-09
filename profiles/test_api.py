@@ -32,7 +32,7 @@ class ProfilesAPITests(TestCase):
         body = response.json()
         self.assertEqual(body["profile"]["display_name"], "Nina Arum")
         self.assertEqual(body["profile"]["user_id"], self.user.pk)
-        self.assertEqual(body["account"], {"username": "nina", "email": ""})
+        self.assertEqual(body["account"], {"username": "nina", "email": "", "is_moderator": False})
         self.assertEqual(set(body["profile"]), {
             "user_id", "display_name", "bio", "city", "avatar_url", "cover_url",
             "phone_number", "contact_type", "contact_value", "created_at", "updated_at",
@@ -83,7 +83,7 @@ class ProfilesAPITests(TestCase):
                                            b"{}", content_type="application/json")
                 self.assertEqual(response.status_code, 403)
                 self.assertEqual(response.json()["error"]["code"], "csrf_failed")
-        for method, path in (("GET", ""), ("POST", "me/"), ("DELETE", "me/"),
+        for method, path in (("GET", ""), ("POST", "me/"),
                              ("PATCH", f"{self.user.pk}/")):
             response = self.send(method, path)
             self.assertEqual(response.status_code, 405)
@@ -222,7 +222,7 @@ class ProfilesAPITests(TestCase):
         self.assertEqual(body["profile"]["bio"], "changed")
         self.assertEqual(body["profile"]["city"], "Depok")
         self.assertEqual(body["profile"]["user_id"], self.user.pk)
-        self.assertEqual(body["account"], {"username": "nina", "email": "private@example.com"})
+        self.assertEqual(body["account"], {"username": "nina", "email": "private@example.com", "is_moderator": False})
         self.assertEqual(body["profile"]["created_at"], before.json()["profile"]["created_at"])
         self.assertEqual(self.client.get("/api/v1/profiles/me/").json(), body)
 
@@ -235,3 +235,10 @@ class ProfilesAPITests(TestCase):
         response = self.send("POST", data={"display_name": "Replacement"})
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json()["error"]["code"], "profile_already_complete")
+
+    def test_own_profile_reports_moderator_flag(self):
+        self.send("POST", data={"display_name": "Nina"})
+        self.assertIs(self.send("GET", "me/").json()["account"]["is_moderator"], False)
+        self.user.is_superuser = True
+        self.user.save(update_fields=["is_superuser"])
+        self.assertIs(self.send("GET", "me/").json()["account"]["is_moderator"], True)

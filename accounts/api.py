@@ -1,8 +1,8 @@
-"""Session-based JSON endpoints; HTML account views remain independent."""
+"""Session and token JSON endpoints; HTML account views remain independent."""
 
 from django.contrib.auth import login, logout
 from django.db import DatabaseError
-from rest_framework.authentication import SessionAuthentication
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.exceptions import APIException, ParseError, PermissionDenied
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny
@@ -28,6 +28,8 @@ def account_session(user):
         "account": {"id": user.pk, "username": user.username, "email": user.email},
         "profile_complete": complete,
         "next": "/api/v1/profiles/me/" if complete else "/api/v1/profiles/",
+        # Klien mobile memakai ini untuk menampilkan menu moderasi (sama dengan web: superuser).
+        "is_moderator": user.is_superuser,
     }
 
 
@@ -38,15 +40,19 @@ class AccountSessionAuthentication(SessionAuthentication):
 
 
 class AccountsAPIView(APIView):
-    authentication_classes = [AccountSessionAuthentication]
+    authentication_classes = [TokenAuthentication, AccountSessionAuthentication]
     permission_classes = [AllowAny]
     parser_classes = [JSONParser]
     renderer_classes = [JSONRenderer]
     http_method_names = ["post", "options"]
 
     def initial(self, request, *args, **kwargs):
-        # SessionAuthentication alone skips CSRF for anonymous requests.
-        AccountSessionAuthentication().enforce_csrf(request)
+        # Validate authentication before deciding whether CSRF can be skipped.
+        # A header alone is never sufficient, and anonymous session login/register
+        # still need CSRF protection (DRF's session authenticator skips guests).
+        self.perform_authentication(request)
+        if not isinstance(request.successful_authenticator, TokenAuthentication):
+            AccountSessionAuthentication().enforce_csrf(request)
         super().initial(request, *args, **kwargs)
 
     def finalize_response(self, request, response, *args, **kwargs):
@@ -91,6 +97,9 @@ class RegisterView(AccountsAPIView):
             fields = {names.get(key, key): list(value) for key, value in form.errors.items()}
             return error("validation_error", "Periksa kembali data yang dikirim.", 400, fields)
         user = form.save()
+        return self.registration_response(request, user)
+
+    def registration_response(self, request, user):
         login(request, user)
         return Response(account_session(user), status=201)
 
