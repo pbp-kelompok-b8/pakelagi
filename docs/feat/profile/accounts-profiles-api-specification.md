@@ -4,11 +4,15 @@
 
 Dokumen ini mendefinisikan **kontrak API JSON** untuk perilaku akun dan profil di aplikasi Django. Dokumen ini menjadi acuan spesifikasi; status implementasi Accounts dan Profiles dibedakan di bawah.
 
-Status implementasi: API Accounts (§4.1–4.3 dan §6) dan Profiles (§4.4–4.6) sudah tersedia menggunakan DRF dan session authentication, berdampingan dengan views/forms/template HTML yang tetap dipertahankan. Accounts menggunakan kembali validasi form Django dan layanan penghapusan akun; Profiles menggunakan kembali `ProfileForm`, validator, dan helper kontak yang ada. OpenAPI belum tersedia.
+Status implementasi: API Accounts (§4.1–4.3 dan §6) dan Profiles (§4.4–4.6) tersedia menggunakan DRF, dengan autentikasi sesi maupun token pada endpoint yang relevan; views/forms/template HTML tetap dipertahankan. Accounts menggunakan kembali validasi form Django dan layanan penghapusan akun; Profiles menggunakan kembali `ProfileForm`, validator, dan helper kontak yang ada. Endpoint token tambahan berada di `/api/v1/auth/`. CORS untuk Flutter Web lokal dikonfigurasi di `pakelagi/settings.py`; OpenAPI belum tersedia.
 
-Klien browser dapat memperoleh cookie CSRF dari halaman HTML `/accounts/login/`, lalu mengirim `X-CSRFToken` bersama cookie pada POST JSON. Setelah registrasi/login, gunakan nilai cookie CSRF terbaru karena Django merotasi token saat login. Tujuan `next` ke API Profiles mengarah ke endpoint onboarding atau profil sendiri yang sudah tersedia.
+Klien browser dapat memperoleh cookie CSRF dari halaman HTML `/accounts/login/`, lalu mengirim `X-CSRFToken` bersama cookie pada POST JSON ke endpoint sesi. Setelah registrasi/login, gunakan nilai cookie CSRF terbaru karena Django merotasi token saat login. Klien mobile/native menggunakan token DRF dan tidak menggunakan cookie sesi maupun CSRF. Flutter Web dapat menggunakan token juga, tetapi browser tetap menerapkan CORS. Tujuan `next` ke API Profiles mengarah ke endpoint onboarding atau profil sendiri yang sudah tersedia.
 
 Spesifikasi ini dibatasi pada fungsi yang ada di `accounts/` dan `profiles/`: registrasi, login/logout, penghapusan akun, onboarding profil, pengelolaan profil sendiri, dan data profil publik. Perilaku HTML yang ada tetap dipertahankan.
+
+### Hubungan dengan spesifikasi integrasi Flutter
+
+Kontrak untuk implementasi Flutter di repositori saudara `pakelagi_mobile/`, prioritas pekerjaan klien, route guard, model, dan kriteria penerimaan lintas repositori dijabarkan pada [spesifikasi integrasi Flutter profil](flutter-profile-integration-specification.md). Bila ada perbedaan, kontrak endpoint/backend pada dokumen ini mengatur payload dan status response; dokumen integrasi mengatur perilaku klien.
 
 ### Sumber perilaku
 
@@ -27,7 +31,7 @@ Bila spesifikasi API ini menyebut **kontrak API**, artinya keputusan JSON yang d
 - **Email akun** adalah email privat, opsional, dan belum diverifikasi. Email akun berbeda dari metode kontak `contact_type=email`.
 - **Kontak penjual** (`contact_type`, `contact_value`, dan `phone_number`) hanya diberikan kepada pemilik profil atau Member lain yang login dan profilnya lengkap.
 
-API ini tidak menggantikan atau mengubah rute HTML yang ada. API tidak mendefinisikan endpoint listing, upload gambar, penghapusan profil, perubahan password, reset password, verifikasi email/telepon, atau autentikasi token.
+API ini tidak menggantikan atau mengubah rute HTML yang ada. API tidak mendefinisikan endpoint listing/storefront JSON, upload gambar, penghapusan profil, perubahan password, reset password, verifikasi email/telepon, maupun JWT/OAuth. Autentikasi token DRF tersedia melalui endpoint khusus yang dijelaskan pada §4.7.
 
 ## 3. Konvensi umum API
 
@@ -41,11 +45,10 @@ API ini tidak menggantikan atau mengubah rute HTML yang ada. API tidak mendefini
 
 ### Autentikasi dan CSRF
 
-- Gunakan session cookie Django; endpoint API tidak menerima bearer token.
-- Semua operasi yang mengubah state, termasuk registrasi, login, logout, pembuatan/edit profil, dan penghapusan akun, wajib dilindungi CSRF. Klien browser mengirim cookie sesi dan token CSRF dengan cara yang didukung aplikasi.
-- DRF harus dikonfigurasi agar respons API untuk request tanpa autentikasi berupa JSON, bukan redirect ke halaman login. Kontrak status untuk autentikasi yang diwajibkan adalah `401`.
-- Penegakan CSRF untuk login anonim perlu dipastikan secara eksplisit pada implementasi API. Jangan mengasumsikan `SessionAuthentication` saja otomatis memeriksa CSRF pada request login yang belum terautentikasi.
-- CSRF tidak valid/missing: `403` dengan format error JSON umum.
+- Endpoint Accounts sesi pada §4.1–4.3 menggunakan session cookie Django dan CSRF. Endpoint token pada §4.7 menggunakan `Authorization: Token <key>`; token dan sesi adalah dua mekanisme terpisah.
+- Browser yang memakai endpoint sesi harus mengirim cookie sesi dan token CSRF pada operasi yang mengubah state, termasuk login anonim/registrasi. Endpoint token credential exchange dan logout token mengikuti perilaku khusus §4.7 dan tidak menggunakan CSRF.
+- DRF harus mengembalikan error API JSON, bukan redirect ke halaman login. Request tanpa autentikasi yang mengakses endpoint privat mengembalikan `401`.
+- CSRF tidak valid/missing pada endpoint sesi: `403` dengan format error JSON umum.
 
 ### Bentuk error
 
@@ -63,15 +66,15 @@ Semua error API menggunakan bentuk konsisten berikut:
 }
 ```
 
-`fields` hanya disertakan jika ada error per-field. Pesan kredensial login dan konfirmasi penghapusan tidak boleh membedakan apakah username tidak ditemukan, password salah, atau akun tidak aktif. Respons tidak boleh memuat password, password hash, token autentikasi, atau detail database.
+`fields` hanya disertakan jika ada error per-field. Pesan kredensial login dan konfirmasi penghapusan tidak boleh membedakan apakah username tidak ditemukan, password salah, atau akun tidak aktif. Respons error/profil tidak boleh memuat password, password hash, token autentikasi, atau detail database; pengecualian hanya respons sukses endpoint penerbitan token pada §4.7.
 
 Status error utama:
 
 | Status | Makna |
 |---|---|
 | `400` | JSON/input tidak valid atau validasi field gagal. |
-| `401` | Login gagal dengan pesan generik, atau endpoint yang memerlukan login diakses tanpa sesi. |
-| `403` | Sesi tidak berhak melakukan aksi, akun staff/superuser mencoba hapus mandiri, atau CSRF gagal. |
+| `401` | Login/token gagal dengan pesan generik, atau endpoint yang memerlukan autentikasi diakses tanpa sesi/token valid. |
+| `403` | Autentikasi valid tetapi tidak berhak, profil belum lengkap pada endpoint profil sendiri, akun staff/superuser mencoba hapus mandiri, atau CSRF gagal pada endpoint sesi. |
 | `404` | Profil publik tidak ada atau belum memiliki nama tampilan. |
 | `405` | HTTP method tidak didukung. |
 | `409` | Operasi pembuatan profil dikirim ketika profil sudah lengkap. |
@@ -86,7 +89,7 @@ Perbedaan dari HTML saat ini: sejumlah validasi form HTML dirender ulang dengan 
 
 `POST /api/v1/accounts/register/`
 
-Akses: Guest. Request yang valid membuat akun Django User, memulai session login, dan menandai akun belum lengkap profilnya.
+Akses: Guest. Request yang valid membuat akun Django User, memulai session login untuk alur browser pada endpoint ini, dan menandai akun belum lengkap profilnya. Alur registrasi Flutter berbasis token menggunakan endpoint berbeda, `POST /api/v1/auth/register/` (§4.7).
 
 Request:
 
@@ -127,7 +130,7 @@ Response berhasil: `201 Created`.
 
 `POST /api/v1/accounts/login/`
 
-Akses: Guest. Mengautentikasi dengan username/password dan membuat session login Django. Akun nonaktif atau kredensial salah menghasilkan pesan yang sama.
+Akses: Guest. Mengautentikasi dengan username/password dan membuat session login Django untuk website. Akun nonaktif atau kredensial salah menghasilkan pesan yang sama. Klien Flutter memakai `POST /api/v1/auth/token/` (§4.7) dan menerima token tanpa membuat sesi.
 
 Request:
 
@@ -303,6 +306,33 @@ Contoh `contact` bagi pemilik atau Member lengkap:
 
 Tidak ada kemampuan edit profil orang lain, walaupun caller mengubah `user_id` pada URL; URL publik bersifat read-only.
 
+### 4.7 Autentikasi token untuk klien non-browser
+
+Endpoint token melayani Flutter/native client dan browser-based Flutter Web yang memilih token. Ini adalah jalur autentikasi terpisah dari endpoint sesi pada §4.1–4.3; API tidak menukar cookie sesi menjadi token secara otomatis.
+
+| Method dan path | Akses | Perilaku |
+|---|---|---|
+| `POST /api/v1/auth/token/` | Guest | Memvalidasi `username` dan `password`; mengembalikan token DRF dan ringkasan akun/status profil. Kredensial salah atau akun nonaktif menghasilkan `401` generik. Tidak membuat sesi Django. Token yang sudah ada untuk user digunakan kembali. |
+| `POST /api/v1/auth/register/` | Guest | Menggunakan validasi registrasi Accounts dan mengembalikan token bersama ringkasan akun/status profil; berhasil dengan `201`. Tidak membuat sesi Django. |
+| `POST /api/v1/auth/logout/` | Token valid | Menghapus hanya token yang telah diautentikasi pada request; berhasil dengan `204 No Content`. Sesi browser atau token lain tidak dicabut. |
+
+Contoh header untuk endpoint profil terproteksi:
+
+```http
+Authorization: Token <key>
+Accept: application/json
+Content-Type: application/json
+```
+
+Klien mobile/native tidak menggunakan cookie sesi atau CSRF. Token DRF bawaan tidak memiliki expiry otomatis; logout mencabut token. Klien tetap harus menangani token yang dicabut atau akun nonaktif sebagai autentikasi tidak valid (`401`). Gunakan HTTPS di deployment; jangan mencetak token ke log atau menyimpannya ke repository. Perilaku token terverifikasi di `accounts/test_token_api.py`.
+
+### CORS dan klien Web
+
+- `django-cors-headers` telah dipasang dan `CorsMiddleware` aktif.
+- Pada development, regex CORS di `pakelagi/settings.py` saat ini mengizinkan origin HTTP localhost/127.0.0.1 dengan port opsional.
+- Flutter Web production harus memakai allowlist **exact origin** dari environment `CORS_ALLOWED_ORIGINS`; wildcard tidak diperbolehkan. Jika belum dikonfigurasi, origin Web production tidak diizinkan. Perlu menyelaraskan settings/deployment agar kontrak ini ditegakkan.
+- CORS berlaku pada browser saja; aplikasi Android/iOS native tidak memerlukan CORS. CORS bukan pengganti autentikasi atau CSRF.
+
 ## 5. Field dan validasi profil
 
 Field profil yang dapat ditulis dan batas yang diterapkan implementasi sekarang:
@@ -383,9 +413,9 @@ Detail query/filter tersebut tidak menjadi jaminan response JSON ataupun endpoin
 
 | API baru yang dispesifikasikan | Route HTML sekarang | Catatan |
 |---|---|---|
-| `POST /api/v1/accounts/register/` | `GET/POST /accounts/register/` | HTML membuat sesi dan redirect ke onboarding. |
-| `POST /api/v1/accounts/login/` | `GET/POST /accounts/login/` | HTML merender form dan redirect berdasarkan keamanan `next`/kelengkapan profil. |
-| `POST /api/v1/accounts/logout/` | `POST /accounts/logout/` | HTML logout session dan redirect; Guest juga dapat POST. |
+| `POST /api/v1/accounts/register/` | `GET/POST /accounts/register/` | Jalur API sesi untuk browser; HTML membuat sesi dan redirect ke onboarding. Flutter menggunakan token melalui `/api/v1/auth/register/`. |
+| `POST /api/v1/accounts/login/` | `GET/POST /accounts/login/` | Jalur API sesi untuk browser; HTML merender form dan redirect berdasarkan keamanan `next`/kelengkapan profil. Flutter menggunakan `/api/v1/auth/token/`. |
+| `POST /api/v1/accounts/logout/` | `POST /accounts/logout/` | HTML logout session dan redirect; Guest juga dapat POST. Flutter mencabut token melalui `/api/v1/auth/logout/`. |
 | `POST /api/v1/accounts/delete/` | `GET/POST /accounts/delete/` | GET HTML hanya konfirmasi; POST HTML menghapus. API hanya menyediakan POST. |
 | `POST /api/v1/profiles/` | `GET/POST /profile/create/` | HTML membuat/melengkapi profil dan redirect. |
 | `GET /api/v1/profiles/me/` | `GET /profile/` | HTML storefront pemilik mensyaratkan Member lengkap. |
@@ -399,10 +429,11 @@ API dan halaman HTML hidup berdampingan; menambah API tidak mengubah URL HTML at
 - OpenAPI. Dependency dan registrasi DRF, routes/views Accounts dan Profiles, serta tes kontrak HTTP kedua modul sudah tersedia. Validasi request memakai kembali form Django; tidak ada serializer model yang mengubah kontrak HTML.
 - Endpoint `DELETE /profiles/me/` atau penghapusan profil. Tidak ada route penghapusan profil pada modul saat ini meskipun konsep penghapusan profil disebut dokumen produk.
 - Endpoint listing/storefront JSON; field kartu listing, filter API, pagination response API, dan endpoint listing.
-- Token/JWT, OAuth, verifikasi email/telepon, OTP, CAPTCHA, registrasi social, perubahan/reset password.
+- JWT, OAuth, verifikasi email/telepon, OTP, CAPTCHA, registrasi sosial, perubahan/reset password.
+- Upload/penghapusan file gambar eksternal.
 - Penghapusan atau modifikasi listing/favorite/report/guide sebagai efek penghapusan akun.
-- Upload atau penghapusan file gambar eksternal.
-- Perilaku CORS dan klien non-browser. Implementasi harus ditetapkan sesuai kebutuhan sebelum API diakses lintas origin.
+- Penghapusan akun Flutter berbasis token; alur itu terpisah dan saat ini memiliki transport sesi+CSRF tersendiri.
+- Flutter Web production harus menggunakan exact-origin allowlist; settings/deployment saat ini belum membaca `CORS_ALLOWED_ORIGINS` di production. Tambahkan pembacaan environment dan pengujian konfigurasi sebelum menerima origin web production; wildcard tidak diperbolehkan. Native tidak memakai CORS.
 
 ## 10. Checklist penerimaan per modul
 
@@ -412,10 +443,10 @@ Checklist berikut adalah kriteria penerimaan API. Modul Accounts dan Profiles su
 
 Status: implementasi Accounts tersedia. Tes kontrak HTTP tersedia di `accounts/test_api.py`; tes layanan/HTML yang sudah ada tetap dipertahankan. Kotak berikut tetap disediakan untuk verifikasi penerimaan oleh reviewer.
 
-- [x] `POST /api/v1/accounts/register/` hanya menerima Guest; memvalidasi username unik, email opsional, konfirmasi password, dan seluruh password validator Django.
+- [x] `POST /api/v1/accounts/register/` hanya menerima Guest; memvalidasi username unik, email opsional, konfirmasi password, dan seluruh password validator Django pada jalur sesi browser.
 - [x] Registrasi berhasil membuat akun dengan password ter-hash, memulai session login, menetapkan status profil belum lengkap, dan tidak memberikan hak staff/superuser.
 - [x] Respons registrasi tidak memuat password atau password hash; error username duplikat dan validasi lain dikembalikan dalam format JSON.
-- [x] `POST /api/v1/accounts/login/` membuat session Django untuk kredensial valid dan mengembalikan status kelengkapan profil serta tujuan API lokal yang sesuai.
+- [x] `POST /api/v1/accounts/login/` membuat session Django untuk kredensial valid dan mengembalikan status kelengkapan profil serta tujuan API lokal yang sesuai; jalur Flutter token terpisah di §4.7.
 - [x] Login gagal dan akun nonaktif menghasilkan status/pesan generik yang sama; respons tidak mengungkap apakah username terdaftar.
 - [x] `POST /api/v1/accounts/logout/` mengakhiri sesi saat ini, berhasil pula untuk Guest, dan tidak menghapus akun atau sesi perangkat lain.
 - [x] `POST /api/v1/accounts/delete/` hanya menghapus akun dari sesi aktif setelah konfirmasi username dan password saat ini valid; tidak menerima ID target dari klien.
@@ -431,7 +462,7 @@ Status: implementasi Profiles tersedia. Tes kontrak HTTP berada di `profiles/tes
 - [x] `POST /api/v1/profiles/` hanya dapat digunakan oleh user login untuk membuat profil atau melengkapi profil yang belum lengkap; `display_name` nonblank diperlukan agar user menjadi Member.
 - [x] Pembuatan profil oleh akun yang profilnya sudah lengkap ditolak dengan `409`; pengeditan profil lengkap dilakukan melalui endpoint `PATCH /api/v1/profiles/me/`.
 - [x] Onboarding menerapkan batas field dan validasi yang didokumentasikan; kegagalan validasi tidak meninggalkan perubahan parsial pada profil atau email akun.
-- [x] `GET /api/v1/profiles/me/` dan `PATCH /api/v1/profiles/me/` hanya mengakses profil user dari sesi aktif; akun tanpa profil lengkap menerima respons API `profile_incomplete`, bukan redirect HTML.
+- [x] `GET /api/v1/profiles/me/` dan `PATCH /api/v1/profiles/me/` hanya mengakses profil user dari autentikasi sesi atau token aktif; akun tanpa profil lengkap menerima respons API `profile_incomplete`, bukan redirect HTML.
 - [x] PATCH bersifat parsial: field yang tidak dikirim tetap, nilai kosong mengosongkan field opsional, dan `remove_avatar`/`remove_cover` menghapus gambar secara independen.
 - [x] Perubahan email akun melalui onboarding/edit profil tersimpan atomik bersama perubahan profil; email akun hanya dikembalikan pada endpoint profil sendiri, tidak pada profil publik.
 - [x] Profil publik mengembalikan `404` generik bila profil tidak ada atau `display_name` kosong dan tidak menyediakan operasi edit profil pengguna lain.
@@ -443,7 +474,7 @@ Status: implementasi Profiles tersedia. Tes kontrak HTTP berada di `profiles/tes
 ### 10.3 Kriteria lintas modul
 
 - [x] API memakai prefix `/api/v1/`, request/response JSON, dan tidak mengubah route atau perilaku HTML yang ada.
-- [x] Operasi perubahan state, termasuk login anonim dan registrasi, dilindungi CSRF; kegagalan autentikasi tidak diarahkan ke halaman HTML.
+- [x] Operasi perubahan state pada endpoint sesi, termasuk login anonim dan registrasi, dilindungi CSRF; endpoint token credential exchange/logout tidak menggunakan CSRF; kegagalan autentikasi tidak diarahkan ke halaman HTML.
 - [ ] Error memakai bentuk JSON konsisten dan tidak membocorkan password, password hash, token, atau detail internal.
 - [x] Method yang tidak didukung mengembalikan `405`; status sukses/gagal mengikuti kontrak pada spesifikasi endpoint.
 - [x] Dokumentasi dan implementasi membedakan endpoint API yang direncanakan dari fitur yang belum tersedia, termasuk DRF, OpenAPI, listing JSON, dan penghapusan profil.

@@ -5,12 +5,13 @@ Hanya superuser, sama seperti halaman web `/moderation/`. `is_staff` saja tidak 
 
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
-from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import BasePermission
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.authentication import TokenOrSessionAuthentication
 from moderations import services
 from moderations.serializers import ModerationReportSerializer
 
@@ -26,7 +27,7 @@ class IsModerator(BasePermission):
 @method_decorator(never_cache, name="dispatch")
 class ModerationAPIView(APIView):
     # Web memakai sesi; aplikasi mobile memakai header "Authorization: Token <key>".
-    authentication_classes = [SessionAuthentication, TokenAuthentication]
+    authentication_classes = [TokenOrSessionAuthentication, SessionAuthentication]
     renderer_classes = [JSONRenderer]
     permission_classes = [IsModerator]
 

@@ -5,6 +5,8 @@ from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import never_cache
 from rest_framework import serializers, status
 from rest_framework.authentication import SessionAuthentication
+
+from accounts.authentication import TokenOrSessionAuthentication
 from rest_framework.decorators import (
     api_view, authentication_classes, permission_classes,
 )
@@ -54,7 +56,7 @@ def validated_form(data, report):
 
 @never_cache
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenOrSessionAuthentication, SessionAuthentication])
 @permission_classes([HasCompleteProfile])
 def report_list(request):
     if request.method in ("GET", "HEAD"):
@@ -76,7 +78,7 @@ def report_list(request):
 
 @never_cache
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenOrSessionAuthentication, SessionAuthentication])
 @permission_classes([HasCompleteProfile])
 def report_detail(request, report_id):
     if request.method in ("GET", "HEAD"):
