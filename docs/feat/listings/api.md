@@ -12,6 +12,7 @@ Semua balasan berupa JSON. Aturannya sama dengan halaman web `/listings/`: katal
 | `POST /api/v1/listings/<id>/status/` | Pemilik | `{"status": "Sold"}` atau `{"status": "Available"}` | `200` dengan detail terbaru |
 | `GET /api/v1/listings/mine/` | Member | Opsional: `status` (`tersedia`, `terjual`, `disembunyikan`), `page` | `200` dengan `count`, `next`, `previous`, `results`, `status`, dan `counts` (`all`, `tersedia`, `terjual`, `disembunyikan`) |
 | `GET /api/v1/listings/locations/?city=Depok` | Member | `city` | `200` dengan `query`, `status` (`ok`, `short`, `throttled`, `unavailable`), `results` (`title`, `subtitle`, `city`, `lat`, `lon`), dan `attribution` |
+| `GET /api/v1/listings/sellers/<user_id>/` | Semua | Opsional: `tab` (`dijual`, `terjual`), `sort` (`terbaru`, `harga_terendah`, `harga_tertinggi`), `page` | `200` dengan `count`, `next`, `previous`, `results` (kartu, 12 per halaman), `seller` (`id`, `display_name`, `city`, `avatar_url`), `counts` (`available`, `sold`), `tab`, dan `sort`. Etalase publik: hanya `Available`/`Sold`, `Hidden` tidak pernah tampil, tanpa kontak. Akun tanpa nama tampilan → `404` |
 
 "Member" berarti sudah login dan profilnya lengkap.
 
