@@ -2,27 +2,30 @@
 
 from django.db.models import Count, Q
 from django.forms.models import model_to_dict
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
-
-from accounts.authentication import TokenOrSessionAuthentication
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.renderers import JSONRenderer
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.authentication import TokenOrSessionAuthentication
 from favorites.presentation import with_favorite_state
 from listings import nominatim
 from listings.filters import filter_listings, get_catalog_filter
 from listings.forms import ListingForm
-from listings.models import Listing
-from listings.serializers import ListingCardSerializer, ListingDetailSerializer, ListingMineSerializer
+from listings.models import Listing, ListingPhoto
+from listings.photos import PhotoError, photo_url, process_upload
+from listings.serializers import (ListingCardSerializer, ListingDetailSerializer, ListingMineSerializer,
+                                  ListingModerationSerializer)
+from listings.services import MODERATION_ACTIONS, ListingConflict, is_moderator, moderate_listing
 from listings.views import MINE_TABS, get_manageable_listing
 from profiles.access import has_complete_profile
 
@@ -42,6 +45,7 @@ class ListingPagination(PageNumberPagination):
 class ListingAPIView(APIView):
     # Dasar semua endpoint listing: autentikasi token atau session Django dan balasan selalu JSON.
     # GET terbuka untuk semua orang kecuali di view yang mengubah member_only menjadi True.
+    # Token (mobile) atau sesi Django (web). Token tidak valid dibalas 401 supaya aplikasi meminta login ulang.
     authentication_classes = [TokenOrSessionAuthentication, SessionAuthentication]
     renderer_classes = [JSONRenderer]
     member_only = False
@@ -195,6 +199,111 @@ class ListingMineAPI(ListingAPIView):
         response.data["status"] = tab
         response.data["counts"] = counts
         return response
+
+
+class IsModerator(BasePermission):
+    message = "Hanya moderator yang bisa memoderasi listing."
+
+    def has_permission(self, request, view):
+        return is_moderator(request.user)
+
+
+class ModerationPagination(PageNumberPagination):
+    page_size = 20
+
+
+class ListingModerationListAPI(ListingAPIView):
+    # GET /api/v1/listings/moderation/?status=Available|Sold|Hidden&q=...  semua listing, termasuk Hidden
+
+    def get_permissions(self):
+        return [IsModerator()]
+
+    def get(self, request):
+        listings = Listing.objects.select_related("seller__profile")
+        counts = listings.aggregate(
+            all=Count("pk"),
+            Available=Count("pk", filter=Q(status=Listing.Status.AVAILABLE)),
+            Sold=Count("pk", filter=Q(status=Listing.Status.SOLD)),
+            Hidden=Count("pk", filter=Q(status=Listing.Status.HIDDEN)),
+        )
+
+        status_filter = request.query_params.get("status", "")
+        if status_filter not in Listing.Status.values:
+            status_filter = ""
+        if status_filter:
+            listings = listings.filter(status=status_filter)
+
+        query = " ".join(request.query_params.get("q", "").split())[:100]
+        for word in query.split()[:5]:
+            listings = listings.filter(
+                Q(title__icontains=word) | Q(brand__icontains=word)
+                | Q(seller__username__icontains=word) | Q(seller__profile__display_name__icontains=word)
+            )
+
+        paginator = ModerationPagination()
+        page = paginator.paginate_queryset(listings.order_by("-updated_at", "-id"), request, view=self)
+        serializer = ListingModerationSerializer(page, many=True, context={"request": request})
+        response = paginator.get_paginated_response(serializer.data)
+        response.data["status"] = status_filter
+        response.data["counts"] = counts
+        return response
+
+
+class ListingModerateAPI(ListingAPIView):
+    # POST /api/v1/listings/<id>/moderate/  {"action": "hide"} atau {"action": "unhide"}
+
+    def get_permissions(self):
+        return [IsModerator()]
+
+    def post(self, request, pk):
+        listing = get_object_or_404(Listing, pk=pk)
+        action = request.data.get("action") if isinstance(request.data, dict) else None
+        if action not in MODERATION_ACTIONS:
+            raise ValidationError({"action": ["Aksi harus hide atau unhide."]})
+        try:
+            moderate_listing(listing, action)
+        except ListingConflict as error:
+            return Response({"detail": str(error)}, status=status.HTTP_409_CONFLICT)
+        return detail_response(request, listing)
+
+
+class PhotoUploadThrottle(UserRateThrottle):
+    # Foto disimpan di database, jadi upload dibatasi supaya satu akun tidak bisa membanjirinya.
+    scope = "listing_photo"
+    rate = "20/hour"
+
+
+class ListingPhotoUploadAPI(ListingAPIView):
+    # POST /api/v1/listings/photos/  multipart/form-data dengan field "image" (member)
+    member_only = True
+    throttle_classes = [PhotoUploadThrottle]
+
+    def post(self, request):
+        upload = request.FILES.get("image")
+        try:
+            content, width, height = process_upload(upload)
+        except PhotoError as error:
+            raise ValidationError({"image": [str(error)]})
+        photo = ListingPhoto.objects.create(
+            uploader=request.user, content=content, content_type="image/jpeg",
+            width=width, height=height, size=len(content),
+        )
+        return Response(
+            {"id": str(photo.pk), "url": photo_url(request, photo), "width": width, "height": height,
+             "size": photo.size},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+def listing_photo(request, pk):
+    # GET /api/v1/listings/photos/<id>/  isi gambar, publik (sama seperti image_url biasa).
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponse(status=405, headers={"Allow": "GET, HEAD"})
+    photo = get_object_or_404(ListingPhoto.objects.only("content", "content_type"), pk=pk)
+    response = HttpResponse(bytes(photo.content), content_type=photo.content_type)
+    # Isi foto tidak pernah berubah untuk id yang sama, jadi boleh di-cache selamanya.
+    response["Cache-Control"] = "public, max-age=31536000, immutable"
+    return response
 
 
 class LocationSearchAPI(ListingAPIView):
