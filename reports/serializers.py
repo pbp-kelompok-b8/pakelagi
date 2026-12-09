@@ -16,7 +16,6 @@ class ReportSerializer(serializers.ModelSerializer):
             "reason",
             "description",
             "status",
-            "moderation_note",
             "created_at",
             "updated_at",
         ]
@@ -27,5 +26,4 @@ class ReportSerializer(serializers.ModelSerializer):
         is_staff = bool(request and request.user and (request.user.is_staff or request.user.is_superuser))
         if not is_staff:
             attrs.pop("status", None)
-            attrs.pop("moderation_note", None)
         return attrs

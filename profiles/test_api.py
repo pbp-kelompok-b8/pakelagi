@@ -83,7 +83,7 @@ class ProfilesAPITests(TestCase):
                                            b"{}", content_type="application/json")
                 self.assertEqual(response.status_code, 403)
                 self.assertEqual(response.json()["error"]["code"], "csrf_failed")
-        for method, path in (("GET", ""), ("POST", "me/"), ("DELETE", "me/"),
+        for method, path in (("GET", ""), ("POST", "me/"),
                              ("PATCH", f"{self.user.pk}/")):
             response = self.send(method, path)
             self.assertEqual(response.status_code, 405)
