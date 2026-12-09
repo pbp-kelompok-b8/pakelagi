@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, BasePermission
@@ -16,6 +16,7 @@ from rest_framework.throttling import UserRateThrottle
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.authentication import TokenOrSessionAuthentication
 from favorites.presentation import with_favorite_state
 from listings import nominatim
 from listings.filters import filter_listings, get_catalog_filter
@@ -42,10 +43,10 @@ class ListingPagination(PageNumberPagination):
 
 @method_decorator(never_cache, name="dispatch")
 class ListingAPIView(APIView):
-    # Dasar semua endpoint listing: login lewat session Django (sama seperti web) dan balasan selalu JSON.
+    # Dasar semua endpoint listing: autentikasi token atau session Django dan balasan selalu JSON.
     # GET terbuka untuk semua orang kecuali di view yang mengubah member_only menjadi True.
-    # Web memakai sesi Django; aplikasi mobile memakai header "Authorization: Token <key>".
-    authentication_classes = [SessionAuthentication, TokenAuthentication]
+    # Token (mobile) atau sesi Django (web). Token tidak valid dibalas 401 supaya aplikasi meminta login ulang.
+    authentication_classes = [TokenOrSessionAuthentication, SessionAuthentication]
     renderer_classes = [JSONRenderer]
     member_only = False
 

@@ -6,6 +6,7 @@ psycopg2-binary
 requests
 urllib3
 python-dotenv
+django-cors-headers>=4.7,<5
 markdown
 nh3>=0.3.7,<0.4
 Pillow>=11

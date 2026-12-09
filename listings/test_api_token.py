@@ -38,7 +38,9 @@ class TokenAuthTests(TestCase):
     def test_invalid_or_missing_token_is_rejected(self):
         self.assertEqual(self.app.get(reverse("cart_api:cart")).status_code, 403)
         bad = self.app.get(reverse("cart_api:cart"), HTTP_AUTHORIZATION="Token bukan-token-asli")
-        self.assertEqual(bad.status_code, 403)
+        # 401 + WWW-Authenticate: aplikasi menganggap sesi habis dan meminta login ulang.
+        self.assertEqual(bad.status_code, 401)
+        self.assertEqual(bad["WWW-Authenticate"], "Token")
 
     def test_token_only_grants_its_own_data(self):
         self.app.post(

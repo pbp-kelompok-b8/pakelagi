@@ -265,7 +265,25 @@ Path di tabel relatif terhadap `/api/v1/`. Lihat dokumentasi tiap modul untuk pa
 | Panduan | `GET` dan `POST guides/`; `GET guides/my-submissions/`; `GET`, `PUT`, `PATCH`, dan `DELETE guides/<id>/` | [Panduan](docs/feat/sustainable-guides/api.md) |
 | Laporan | `GET` dan `POST reports/`; `GET`, `PUT`, `PATCH`, dan `DELETE reports/<uuid>/` | [Laporan](docs/feat/reports/api.md) |
 
-### Login dan CSRF
+### Login token untuk Flutter (mobile dan web)
+
+Jalankan `python manage.py migrate` setelah memperbarui dependency dan kode backend untuk membuat tabel token DRF.
+
+1. Kirim `POST /api/v1/auth/token/` dengan JSON `username` dan `password`, atau `POST /api/v1/auth/register/` dengan `username`, `password`, dan `password_confirmation` untuk akun baru.
+2. Respons berisi `token`, `account`, `profile_complete`, dan `next`. Simpan token di memori, jangan mencetak atau memasukkannya ke repository.
+3. Kirim header `Authorization: Token <token>` untuk request privat. Alur token tidak membutuhkan cookie maupun `X-CSRFToken`.
+4. Jika `profile_complete: false`, kirim `POST /api/v1/profiles/` dengan `display_name` yang tidak kosong. Profil sendiri tersedia melalui `GET/PATCH /api/v1/profiles/me/`.
+5. Kirim `POST /api/v1/auth/logout/` dengan header token untuk mencabut token. Token yang telah dicabut tidak dapat dipakai kembali.
+
+Gunakan HTTPS untuk deployment. Token DRF bawaan tidak memiliki expiry otomatis; logout mencabut token tersebut. Token Flutter hanya disimpan di memori sehingga restart aplikasi membutuhkan login kembali.
+
+Untuk menjalankan Flutter Web terhadap backend lokal dari direktori `pakelagi_mobile`:
+
+```powershell
+flutter run -d chrome --web-hostname=127.0.0.1 --web-port=3000 --dart-define=PAKELAGI_API_URL=http://127.0.0.1:8000
+```
+
+### Login sesi dan CSRF (kompatibilitas website)
 
 1. Panggil `GET /accounts/login/` (halaman web, di luar prefix API) untuk memperoleh cookie `csrftoken`.
 2. Kirim `POST /api/v1/accounts/login/` dengan JSON berisi `username` dan `password`, cookie `csrftoken`, serta header `X-CSRFToken` dengan nilai cookie tersebut. Saat memakai HTTPS, kirim `Origin` atau `Referer` dari origin yang sama dengan server untuk request yang mengubah data, termasuk login.

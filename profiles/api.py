@@ -3,6 +3,7 @@
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from rest_framework.response import Response
+from rest_framework.exceptions import NotAuthenticated
 
 from accounts.api import AccountsAPIView, error
 from profiles.forms import ProfileForm
@@ -66,7 +67,15 @@ class PublicProfileView(AccountsAPIView):
 
 
 class OwnProfileView(AccountsAPIView):
-    http_method_names = ["get", "patch", "options"]
+    http_method_names = ["get", "patch", "delete", "options"]
+
+    def initial(self, request, *args, **kwargs):
+        if request.method == "DELETE":
+            self.perform_authentication(request)
+            if not request.user.is_authenticated:
+                raise NotAuthenticated()
+        # Authenticated website sessions still pass the existing CSRF checks.
+        super().initial(request, *args, **kwargs)
 
     def get(self, request):
         if not request.user.is_authenticated:
@@ -77,6 +86,15 @@ class OwnProfileView(AccountsAPIView):
             response.data["next"] = "/api/v1/profiles/"
             return response
         return Response(owner_data(profile, request.user))
+
+    @transaction.atomic
+    def delete(self, request):
+        if not request.user.is_authenticated:
+            return error("not_authenticated", "Silakan login terlebih dahulu.", 401)
+        # Serialize deletion with profile creation and edits, even if absent.
+        request.user = get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        Profile.objects.filter(user=request.user).delete()
+        return Response(status=204)
 
     @transaction.atomic
     def patch(self, request):

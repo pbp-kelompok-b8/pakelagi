@@ -1,10 +1,11 @@
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
-from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import BasePermission
 from rest_framework.renderers import JSONRenderer
 from rest_framework.views import APIView
 
+from accounts.authentication import TokenOrSessionAuthentication
 from profiles.access import has_complete_profile
 
 
@@ -20,7 +21,7 @@ class HasCompleteProfile(BasePermission):
 class MemberAPIView(APIView):
     # Dasar endpoint keranjang, pesanan, dan chat: sesi Django (web) atau token (mobile), JSON,
     # dan hanya member berprofil lengkap.
-    authentication_classes = [SessionAuthentication, TokenAuthentication]
+    authentication_classes = [TokenOrSessionAuthentication, SessionAuthentication]
     permission_classes = [HasCompleteProfile]
     renderer_classes = [JSONRenderer]
 

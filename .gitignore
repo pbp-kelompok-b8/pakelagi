@@ -14,3 +14,7 @@ __pycache__/
 .vscode/*
 !.vscode/settings.json
 .idea/
+
+# Folder Test
+node_modules/
+test_results/
