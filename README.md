@@ -255,7 +255,7 @@ Path di tabel relatif terhadap `/api/v1/`. Lihat dokumentasi tiap modul untuk pa
 | Akun | `POST` ke `accounts/register/`, `accounts/login/`, `accounts/logout/`, atau `accounts/delete/` | [Akun dan profil](docs/feat/profile/accounts-profiles-api-specification.md) |
 | Profil | `POST profiles/`; `GET` dan `PATCH profiles/me/`; `GET profiles/<user_id>/` | [Akun dan profil](docs/feat/profile/accounts-profiles-api-specification.md) |
 | Kategori | `GET categories/` | [Kategori](docs/feat/category/api.md) |
-| Listing | `GET` dan `POST listings/`; `GET`, `PATCH`, dan `DELETE listings/<id>/`; `POST listings/<id>/status/`; `GET listings/mine/` dan `GET listings/locations/` | [Listing](docs/feat/listings/api.md) |
+| Listing | `GET` dan `POST listings/`; `GET`, `PATCH`, dan `DELETE listings/<id>/`; `POST listings/<id>/status/`; `GET listings/mine/`, `GET listings/locations/`, dan `GET listings/sellers/<user_id>/` (etalase) | [Listing](docs/feat/listings/api.md) |
 | Moderasi listing | `GET listings/moderation/`; `POST listings/<id>/moderate/` (hanya moderator/superuser) | [Fitur mobile](docs/feat/listings/mobile-extras-api.md) |
 | Foto listing | `POST listings/photos/` (multipart); `GET listings/photos/<uuid>/` | [Fitur mobile](docs/feat/listings/mobile-extras-api.md) |
 | Keranjang | `GET` dan `POST cart/`; `DELETE cart/<id>/` | [Fitur mobile](docs/feat/listings/mobile-extras-api.md) |

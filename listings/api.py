@@ -19,7 +19,7 @@ from rest_framework.views import APIView
 from accounts.authentication import TokenOrSessionAuthentication
 from favorites.presentation import with_favorite_state
 from listings import nominatim
-from listings.filters import filter_listings, get_catalog_filter
+from listings.filters import SORT_ORDER, filter_listings, get_catalog_filter
 from listings.forms import ListingForm
 from listings.models import Listing, ListingPhoto
 from listings.photos import PhotoError, photo_url, process_upload
@@ -28,6 +28,7 @@ from listings.serializers import (ListingCardSerializer, ListingDetailSerializer
 from listings.services import MODERATION_ACTIONS, ListingConflict, is_moderator, moderate_listing
 from listings.views import MINE_TABS, get_manageable_listing
 from profiles.access import has_complete_profile
+from profiles.models import Profile
 
 
 class HasCompleteProfile(BasePermission):
@@ -170,6 +171,53 @@ class ListingStatusAPI(ListingAPIView):
             listing.status = new_status
             listing.save(update_fields=["status", "updated_at"])
         return detail_response(request, listing)
+
+
+STOREFRONT_TABS = {"dijual": Listing.Status.AVAILABLE, "terjual": Listing.Status.SOLD}
+
+
+class SellerStorefrontAPI(ListingAPIView):
+    # GET /api/v1/listings/sellers/<user_id>/?tab=dijual|terjual&sort=terbaru|harga_terendah|harga_tertinggi&page=
+    # Etalase publik seorang penjual, aturannya sama dengan etalase web (listings/storefront.py):
+    # hanya Available dan Sold, Hidden tidak pernah tampil (termasuk untuk pemiliknya sendiri).
+
+    def get(self, request, user_id):
+        # Sama dengan profil publik: akun tanpa nama tampilan dianggap tidak punya etalase (404).
+        profile = Profile.objects.filter(user_id=user_id).exclude(display_name__exact="").first()
+        if profile is None or not profile.display_name.strip():
+            raise Http404
+
+        public = Listing.objects.filter(
+            seller_id=user_id, status__in=[Listing.Status.AVAILABLE, Listing.Status.SOLD],
+        )
+        counts = public.aggregate(
+            available=Count("pk", filter=Q(status=Listing.Status.AVAILABLE)),
+            sold=Count("pk", filter=Q(status=Listing.Status.SOLD)),
+        )
+
+        tab = request.query_params.get("tab", "dijual")
+        if tab not in STOREFRONT_TABS:
+            tab = "dijual"
+        sort = request.query_params.get("sort", "terbaru")
+        if sort not in SORT_ORDER:
+            sort = "terbaru"
+        listings = with_favorite_state(public.filter(status=STOREFRONT_TABS[tab]), request.user)
+
+        paginator = ListingPagination()
+        page = paginator.paginate_queryset(listings.order_by(*SORT_ORDER[sort]), request, view=self)
+        serializer = ListingCardSerializer(page, many=True, context={"request": request})
+        response = paginator.get_paginated_response(serializer.data)
+        # Kontak sengaja tidak ada di sini; kontak diambil lewat API profil yang punya aturan aksesnya sendiri.
+        response.data["seller"] = {
+            "id": profile.user_id,
+            "display_name": profile.display_name.strip(),
+            "city": profile.city,
+            "avatar_url": profile.avatar_url,
+        }
+        response.data["counts"] = counts
+        response.data["tab"] = tab
+        response.data["sort"] = sort
+        return response
 
 
 class ListingMineAPI(ListingAPIView):

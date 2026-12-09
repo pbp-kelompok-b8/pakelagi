@@ -2,7 +2,7 @@ from django.urls import path
 
 from listings.api import (ListingDetailAPI, ListingListCreateAPI, ListingMineAPI, ListingModerateAPI,
                           ListingModerationListAPI, ListingPhotoUploadAPI, ListingStatusAPI,
-                          LocationSearchAPI, listing_photo)
+                          LocationSearchAPI, SellerStorefrontAPI, listing_photo)
 
 app_name = "listings_api"
 
@@ -11,6 +11,7 @@ urlpatterns = [
     path("mine/", ListingMineAPI.as_view(), name="mine"),
     path("locations/", LocationSearchAPI.as_view(), name="locations"),
     path("moderation/", ListingModerationListAPI.as_view(), name="moderation"),
+    path("sellers/<int:user_id>/", SellerStorefrontAPI.as_view(), name="storefront"),
     path("photos/", ListingPhotoUploadAPI.as_view(), name="photo_upload"),
     path("photos/<uuid:pk>/", listing_photo, name="photo"),
     path("<int:pk>/", ListingDetailAPI.as_view(), name="detail"),
