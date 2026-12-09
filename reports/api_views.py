@@ -108,7 +108,10 @@ def change_report(request, report_id):
     form = validated_form(data, report)
     form.save(commit=False).save(update_fields=["reason", "description", "updated_at"])
     return Response(ReportSerializer(report).data)
+from reports.serializers import ReportModerationSerializer, ReportSerializer
 
+
+@never_cache
 @api_view(["GET", "HEAD"])
 @authentication_classes([SessionAuthentication])
 @permission_classes([IsAdminUser])
@@ -125,6 +128,7 @@ def moderation_report_list(request):
     return Response(serializer.data)
 
 
+@never_cache
 @api_view(["GET", "HEAD", "PATCH"])
 @authentication_classes([SessionAuthentication])
 @permission_classes([IsAdminUser])
@@ -133,12 +137,12 @@ def moderation_report_detail(request, report_id):
         Report.objects.select_related("reporter", "listing"), pk=report_id
     )
     if request.method in ("GET", "HEAD"):
-        serializer = ReportSerializer(
+        serializer = ReportModerationSerializer(
             report, context={"request": request}
         )
         return Response(serializer.data)
 
-    serializer = ReportSerializer(
+    serializer = ReportModerationSerializer(
         report,
         data=request.data,
         partial=True,
