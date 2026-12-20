@@ -25,6 +25,7 @@ class CorsTests(SimpleTestCase):
     def test_production_reads_trimmed_exact_origins(self):
         config = cors_settings(True, " https://flutter.example , ,https://flutter.example:8443 ")
         self.assertEqual(config["CORS_ALLOWED_ORIGINS"], [
+            "http://localhost:54510",
             "https://flutter.example", "https://flutter.example:8443",
         ])
         self.assertEqual(config["CORS_ALLOWED_ORIGIN_REGEXES"], [])
@@ -51,10 +52,21 @@ class CorsTests(SimpleTestCase):
                 with self.subTest(origin=origin):
                     self.assertNotIn("Access-Control-Allow-Origin", self.preflight(origin))
 
-    def test_empty_production_allowlist_denies_browser_origins(self):
+    def test_production_default_allows_only_fixed_flutter_origin(self):
         with override_settings(**cors_settings(True)):
-            for origin in ["https://flutter.example", "http://127.0.0.1:3000", "null"]:
-                self.assertNotIn("Access-Control-Allow-Origin", self.preflight(origin))
+            origin = "http://localhost:54510"
+            response = self.preflight(origin)
+            self.assertEqual(response["Access-Control-Allow-Origin"], origin)
+            self.assertIn("authorization", response["Access-Control-Allow-Headers"])
+            self.assertIn("content-type", response["Access-Control-Allow-Headers"])
+            for method in ["GET", "POST", "PATCH", "DELETE"]:
+                self.assertIn(method, response["Access-Control-Allow-Methods"])
+            for origin in [
+                "https://flutter.example", "http://localhost:3000",
+                "http://127.0.0.1:54510", "http://localhost.evil.example:54510", "null",
+            ]:
+                with self.subTest(origin=origin):
+                    self.assertNotIn("Access-Control-Allow-Origin", self.preflight(origin))
 
     def test_development_keeps_localhost_regex_only(self):
         with override_settings(**cors_settings(False, "https://ignored.example")):

@@ -199,6 +199,8 @@ Saat `PRODUCTION=true`, cookie session dan CSRF otomatis memakai atribut `Secure
 
 Secara default (`PRODUCTION` tidak diset atau `false`), project memakai **SQLite** (`db.sqlite3`) agar mudah dijalankan lokal tanpa setup PostgreSQL. Di production/PWS, atur `SECRET_KEY` baru sebelum deploy, lalu `PRODUCTION=true` beserta `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` agar aplikasi memakai **PostgreSQL**. File `.env.prod` tidak otomatis dibaca; gunakan environment server atau file bernama `.env`.
 
+Untuk demo Flutter Web ke PWS, production mengizinkan origin tepat `http://localhost:54510`. Jalankan mobile dengan `flutter run -d chrome --web-port=54510`, atau gunakan `-d web-server --web-port=54510` untuk preview VS Code. Origin lain dapat ditambahkan melalui environment `CORS_ALLOWED_ORIGINS` (dipisahkan koma); konfigurasi ini tidak menggantikan origin demo bawaan. Port/host lain tidak otomatis diizinkan di production. Autentikasi, permission, dan CSRF untuk sesi web tetap berlaku.
+
 ### Seed data
 
 ```bash
