@@ -42,13 +42,13 @@ CSRF_TRUSTED_ORIGINS = ["https://david-liman-pakelagi.pws.cs.ui.ac.id"]
 
 PRODUCTION = os.getenv('PRODUCTION', 'False').lower() == 'true'
 
-# Flutter Web uses an independent, exact-origin production allowlist.
-# Empty configuration fails closed; website CSRF trust does not grant CORS access.
+# Flutter Web demo uses a fixed localhost origin; additional origins stay exact.
+# Website CSRF trust does not grant CORS access.
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = []
 CORS_ALLOWED_ORIGIN_REGEXES = []
 if PRODUCTION:
-    CORS_ALLOWED_ORIGINS = [
+    CORS_ALLOWED_ORIGINS = ["http://localhost:54510"] + [
         origin.strip() for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")
         if origin.strip()
     ]
